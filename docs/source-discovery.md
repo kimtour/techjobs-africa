@@ -186,14 +186,15 @@ search endpoint was accessible locally and on the
 [hosted discovery run](https://github.com/kimtour/techjobs-africa/actions/runs/47517476735).
 The public robots file does not disallow that endpoint.
 
-Each refresh makes four read-only searches for Kenya onsite, Kenya hybrid,
-Kenya remote and Africa remote. The connector returns up to 25 candidates per
+Each refresh searches Kenya onsite, Kenya hybrid, Kenya remote and Africa
+remote. A second query per group uses HiringCafe's technical department
+filters to improve coverage. The connector returns up to 25 candidates per
 search and does not expose pagination. Because results can include other
 workplace and country combinations, TechKazi checks each listing's own labels
 and removes duplicate HiringCafe IDs. Africa and worldwide remote labels
 qualify. Remote posts limited to another country and posts labelled EMEA alone
-do not qualify. The jobs have no age or occupational restriction. Other
-sources retain their existing technical-role classifier.
+do not qualify. HiringCafe results use the same technical-role and category checks as the
+other TechKazi sources. No publication-age filter is applied.
 
 Keep only minimal job metadata and link to HiringCafe. Full descriptions never
 enter the stored export. Results missing from a bounded search do not count

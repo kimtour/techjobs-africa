@@ -4,7 +4,7 @@ from datetime import date
 import httpx
 import pytest
 
-from ingest.adapters.hiringcafe import SEARCHES, HiringCafeAdapter
+from ingest.adapters.hiringcafe import SEARCHES, TECH_DEPARTMENTS, HiringCafeAdapter
 from ingest.main import build_jobs
 
 
@@ -26,17 +26,18 @@ def search_payload(rows):
     }
 
 
-def test_hiringcafe_default_search_covers_requested_workplaces_without_age_or_role_filter():
+def test_hiringcafe_search_keeps_older_tech_jobs_in_requested_workplaces():
     rows = [
-        ("a1", "Maintenance Assistant", "Mombasa, Kenya", "Onsite"),
-        ("b2", "Grant Manager", "Berlin or Nairobi", "Hybrid"),
-        ("c3", "Planned Giving Manager", "Kenya or Ghana", "Remote"),
-        ("d4", "Regional Head", "Europe or Africa", "Remote"),
-        ("e5", "Designer", "Worldwide", "Remote"),
+        ("a1", "Backend Engineer", "Mombasa, Kenya", "Onsite"),
+        ("b2", "Data Engineer", "Berlin or Nairobi", "Hybrid"),
+        ("c3", "Software Developer", "Kenya or Ghana", "Remote"),
+        ("d4", "AI Engineer", "Europe or Africa", "Remote"),
+        ("e5", "UX Designer", "Worldwide", "Remote"),
         ("f6", "Backend Engineer", "EMEA", "Remote"),
         ("g7", "Backend Engineer", "South Africa", "Remote"),
         ("h8", "Engineer", "Africa", "Onsite"),
         ("i9", "Counselor", "Nairobi", "Field"),
+        ("j0", "Maintenance Assistant", "Nairobi", "Onsite"),
     ]
     requests = []
 
@@ -51,15 +52,20 @@ def test_hiringcafe_default_search_covers_requested_workplaces_without_age_or_ro
         jobs = build_jobs(raw_jobs)
     assert adapter.crawl_complete
     assert requests == [
-        {"location": location, "workplace_types": [workplace], "limit": 25}
+        {
+            "location": location,
+            "workplace_types": [workplace],
+            "limit": 25,
+            **({"departments": TECH_DEPARTMENTS} if targeted else {}),
+        }
+        for targeted in (False, True)
         for location, workplace in SEARCHES
     ]
     assert [job.job_id for job in jobs] == [f"hiringcafe:{row[0]}" for row in rows[:5]]
     assert jobs[0].city == "Mombasa"
     assert jobs[0].workplace_type == "Onsite"
-    assert jobs[0].category is None
+    assert jobs[0].category == "Software Engineering"
     assert jobs[0].published_date == date(2025, 1, 12)
-    assert build_jobs([raw_jobs[0].model_copy(update={"source_id": "myjobmag"})]) == []
     assert jobs[1].city == "Nairobi"
     assert jobs[1].workplace_type == "Hybrid"
     assert jobs[2].country == "Kenya"

@@ -391,12 +391,12 @@ sources:
     interval_hours: 5
     timezone: Africa/Nairobi
     crawl:
-      max_pages: 4
-      max_requests_per_run: 4
+      max_pages: 8
+      max_requests_per_run: 8
       request_delay_ms: 1000
       timeout_seconds: 25
       retry_delays_seconds: []
-      complete_when: four_searches_return_valid_bounded_results
+      complete_when: eight_searches_return_valid_bounded_results
     legal:
       robots_checked: true
       tos_checked: true

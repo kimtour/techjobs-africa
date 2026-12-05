@@ -14,6 +14,14 @@ from ingest.normalize.location import normalize_location
 SOURCE_ID = "hiringcafe"
 ENDPOINT = "https://hiringcafe.com/api/mcp"
 SEARCHES = (("Kenya", "Onsite"), ("Kenya", "Hybrid"), ("Kenya", "Remote"), ("Africa", "Remote"))
+TECH_DEPARTMENTS = [
+    "Engineering",
+    "Software Development",
+    "Information Technology",
+    "Data and Analytics",
+    "Design",
+    "Product Management",
+]
 SEARCH_LIMIT = 25
 AFRICA = {"africa", "africa-wide", "all africa", "sub-saharan africa"}
 WORLDWIDE = {"worldwide", "anywhere", "anywhere in the world", "global"}
@@ -103,7 +111,17 @@ class HiringCafeAdapter:
     def fetch(self) -> list[RawJob]:
         self.crawl_complete = False
         jobs = {}
-        for number, (location, workplace) in enumerate(SEARCHES, start=1):
+        searches = [
+            {
+                "location": location,
+                "workplace_types": [workplace],
+                "limit": SEARCH_LIMIT,
+                **({"departments": TECH_DEPARTMENTS} if targeted else {}),
+            }
+            for targeted in (False, True)
+            for location, workplace in SEARCHES
+        ]
+        for number, arguments in enumerate(searches, start=1):
             response = self._client.post(
                 ENDPOINT,
                 json={
@@ -112,11 +130,7 @@ class HiringCafeAdapter:
                     "id": number,
                     "params": {
                         "name": "search_jobs",
-                        "arguments": {
-                            "location": location,
-                            "workplace_types": [workplace],
-                            "limit": SEARCH_LIMIT,
-                        },
+                        "arguments": arguments,
                     },
                 },
                 timeout=25,

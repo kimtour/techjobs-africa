@@ -18,6 +18,7 @@ const expected = payload.jobs.filter(job => job.status === 'ACTIVE'
   && job.eligibility_level !== 'RESTRICTED'
   && !(Date.parse(listingExpiresAt(job)) <= Date.now())
   && !retired(job.job_id.split(':')[0])
+  && (!job.job_id.startsWith('hiringcafe:') || job.category)
   && job.sources.some(source => !retired(source)));
 const allCards = [...document.querySelectorAll('[data-source="all"] [data-job-id]')];
 assert.deepEqual(allCards.map(card => card.dataset.jobId).sort(), expected.map(job => job.job_id).sort());

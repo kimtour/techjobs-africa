@@ -14,6 +14,7 @@ export function retainedJob(job) {
   const expiry = listingExpiresAt(job);
   if (expiry && Date.parse(expiry) <= Date.now()) return null;
   if (isRetiredSource(job.job_id.split(':', 1)[0])) return null;
+  if (job.job_id.startsWith('hiringcafe:') && !job.category) return null;
   const sources = job.sources.filter(source => !isRetiredSource(source));
   if (!sources.length) return null;
   return { ...job, sources };

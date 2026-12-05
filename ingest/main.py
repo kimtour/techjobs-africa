@@ -92,9 +92,6 @@ def build_jobs(
             )
 
     for raw in raw_jobs:
-        if raw.source_id == "hiringcafe":
-            technical_jobs.append(canonicalize_raw_job(raw))
-            continue
         # The listing URL is also a source-provided label. Reject a record if it
         # names an excluded role, preventing malformed cards from pairing a
         # technical title with a non-technical application URL.
@@ -154,6 +151,7 @@ def run_ingestion(
         CanonicalJob.model_validate(retained)
         for job in read_json(output_dir / "canonical/jobs.json", {"jobs": []})["jobs"]
         if (retained := retained_job(job)) is not None
+        and (not retained["job_id"].startswith("hiringcafe:") or retained.get("category"))
     ]
     previous_health = read_json(output_dir / "state/health.json", {"sources": {}})["sources"]
     previous_health = {k: v for k, v in previous_health.items() if not is_retired_source(k)}
