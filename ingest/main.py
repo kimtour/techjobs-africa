@@ -26,7 +26,7 @@ from ingest.adapters.hiringcafe import HiringCafeAdapter
 from ingest.adapters.jsearch import GoogleJobsJSearchAdapter, queries_for_day
 from ingest.adapters.myjobmag import MyJobMagAdapter
 from ingest.adapters.openedcareer import OpenedCareerAdapter
-from ingest.adapters.wellfound import WellfoundAdapter
+from ingest.adapters.wellfound import OUT_OF_SCOPE_JOB_IDS, WellfoundAdapter
 from ingest.audit import public_hash, read_json, record_run, run_identity
 from ingest.classify.tech import (
     classification_title,
@@ -154,6 +154,7 @@ def run_ingestion(
         CanonicalJob.model_validate(retained)
         for job in read_json(output_dir / "canonical/jobs.json", {"jobs": []})["jobs"]
         if (retained := retained_job(job)) is not None
+        and retained["job_id"] not in OUT_OF_SCOPE_JOB_IDS
         and (not retained["job_id"].startswith("hiringcafe:") or retained.get("category"))
         and not (
             retained["job_id"].startswith("brightermonday:")

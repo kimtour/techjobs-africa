@@ -159,3 +159,20 @@ def test_cofounder_requires_explicit_technical_leadership_role():
     assert generic is not None and technical is not None
     assert build_jobs([generic]) == []
     assert build_jobs([technical])[0].category == "Technology Leadership"
+
+
+def test_reviewed_uk_only_listing_is_excluded_despite_emea_label():
+    assert (
+        _job(
+            {
+                "id": "4630064",
+                "slug": "principal-implementation-engineer-customer-support",
+                "title": "Principal Implementation Engineer, Customer Support",
+                "remote": True,
+                "locationNames": ["Emeabiam"],
+                "acceptedRemoteLocationNames": [],
+            },
+            "Example",
+        )
+        is None
+    )

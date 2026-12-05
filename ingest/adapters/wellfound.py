@@ -13,6 +13,9 @@ from ingest.normalize.location import normalize_location
 
 SOURCE_ID = "wellfound"
 LISTING_URL = "https://wellfound.com/location/africa"
+# This posting's description explicitly requires the UK, despite the search label.
+# https://wellfound.com/jobs/4630064-principal-implementation-engineer-customer-support
+OUT_OF_SCOPE_JOB_IDS = frozenset({"wellfound:4630064"})
 GLOBAL_REMOTE_MODES = {"REMOTE", "ONSITE_OR_REMOTE"}
 EMEA_LABELS = {"emea", "emeabiam", "europe middle east and africa"}
 OTHER_REGION = re.compile(
@@ -63,6 +66,8 @@ def _remote_location(record: dict, kind: str | None) -> str | None:
 
 def _job(record: dict, employer: str) -> RawJob | None:
     job_id, slug = record["id"], record["slug"]
+    if f"{SOURCE_ID}:{job_id}" in OUT_OF_SCOPE_JOB_IDS:
+        return None
     if not re.fullmatch(r"\d+", job_id) or not re.fullmatch(r"[a-z0-9-]+", slug):
         raise ValueError("Unexpected Wellfound job identity.")
     kind = (record.get("remoteConfig") or {}).get("kind")
