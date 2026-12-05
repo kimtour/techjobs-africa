@@ -53,6 +53,11 @@ async function verify() {
       throw new Error("Live Himalayas identities/application links do not match the build");
     }
   }
+  const verifiedLinks = page => [...page.querySelectorAll('[data-source="verified_ats"] [data-job-id]')]
+    .map(card => [card.dataset.jobId, card.querySelector('.job-title')?.getAttribute('href')]).sort();
+  if (JSON.stringify(verifiedLinks(document)) !== JSON.stringify(verifiedLinks(built))) {
+    throw new Error("Live verified employer ATS listings or application links do not match the build");
+  }
   if (JSON.stringify(jobIds(document)) !== JSON.stringify(expectedIds)) {
     throw new Error("Live job identities do not match the accepted production build");
   }

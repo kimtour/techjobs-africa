@@ -177,3 +177,31 @@ Sanitized first 500 chars:
 ```
 
 Manual ToS / permission review: **PENDING**
+
+## Reviewed employer ATS vacancies, 5 December 2026
+
+HiringCafe's ChatGPT job search returned 20 discovery leads for Nairobi or
+Kenya-compatible remote engineering, development and data roles. TechKazi
+publishes only independently verified employer metadata. The reviewed ATS IDs
+are explicit in the adapter. Scheduled runs recheck those IDs directly with the
+ATS. Adding new IDs requires another discovery and review.
+
+The local probe and [hosted M0 run](https://github.com/kimtour/techjobs-africa/actions/runs/47514544896)
+returned HTTP 200, JSON and no redirects for all checked API paths. The artifact
+contains the exact URLs and HTTP metadata and omits response samples.
+
+- [Ashby public API](https://developers.ashbyhq.com/docs/public-job-posting-api):
+  one unpaginated M-KOPA board response. The documented endpoint works without
+  authentication. Its host's robots endpoint returned 401, so no robots rule
+  was determined. Use the listed flag, exact posting/application identity,
+  Nairobi workplace and ATS publication time for the two reviewed vacancies.
+- [Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html):
+  five individual records for Wikimedia Foundation, Acumen and Sand Technologies.
+  The API host's robots file allows those paths. The vacancy response includes
+  the original posting URL and the observed first publication timestamp.
+  Verify Kenya in Wikimedia's hiring-country list, Nairobi and the remote
+  time-zone range at Acumen, and the Africa location and remote office at Sand.
+- The seven original application pages returned HTTP 200 locally. The output
+  contains only minimal vacancy metadata. The 21-day window uses ATS publication
+  timestamps and the pipeline's health-aware checks remove missing vacancies
+  only after repeated complete observations.
