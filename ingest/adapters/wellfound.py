@@ -76,11 +76,16 @@ def _job(record: dict, employer: str) -> RawJob | None:
         return None
     listing_url = f"https://wellfound.com/jobs/{job_id}-{slug}"
     timestamp = record.get("liveStartAt")
+    # A generic founder title needs explicit technical leadership evidence.
+    technical_cofounder = record.get("primaryRoleTitle") == "CTO" and re.fullmatch(
+        r"co[ -]?founder", record["title"].strip(), re.I
+    )
     return RawJob(
         source_id=SOURCE_ID,
         external_id=job_id,
         title=record["title"][:300],
         company=employer[:300],
+        technical_context="technical_engineering_management" if technical_cofounder else None,
         location=location,
         workplace_type=workplace,
         published_at=datetime.fromtimestamp(timestamp, UTC) if isinstance(timestamp, int) else None,

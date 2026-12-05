@@ -142,3 +142,20 @@ def test_reported_job_remote_scope_and_technical_titles(
     (canonical,) = build_jobs([job])
     assert (canonical.category, canonical.region) == (category, region)
     assert canonical.eligibility_level == ("VERIFY" if region == "EMEA" else "CONFIRMED")
+
+
+def test_cofounder_requires_explicit_technical_leadership_role():
+    record = {
+        "id": "123",
+        "slug": "co-founder",
+        "title": "Co-Founder",
+        "remote": True,
+        "locationNames": ["Lagos"],
+        "acceptedRemoteLocationNames": [],
+        "remoteConfig": {"kind": "REMOTE"},
+    }
+    generic = _job(record, "Example")
+    technical = _job({**record, "primaryRoleTitle": "CTO"}, "Example")
+    assert generic is not None and technical is not None
+    assert build_jobs([generic]) == []
+    assert build_jobs([technical])[0].category == "Technology Leadership"
