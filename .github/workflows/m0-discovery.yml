@@ -19,23 +19,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install M0 dependencies
+      - name: Probe HiringCafe's public job lookup
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-m0.txt
-
-      - name: Run M0 discovery probe
-        env:
-          CRAWLER_CONTACT_URL: ${{ vars.CRAWLER_CONTACT_URL }}
-          CRAWLER_CONTACT_EMAIL: ${{ vars.CRAWLER_CONTACT_EMAIL }}
-          M0_ENV: github-actions
-        run: |
-          python ingest/m0_probe.py
+          mkdir -p docs
+          : > docs/source-discovery.md
+          curl -fsS --max-time 25 https://hiringcafe.com/api/chatgpt/mcp \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            --data-binary '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_hiringcafe_job_details","arguments":{"job_id":"oyei5iv4u37j7kgi"}}}' \
+            | jq -e '.result.structuredContent.job | select(.applyUrl | startswith("https://hiringcafe.com/job/")) | {keys:keys, title, company, applyUrl, datePosted}' > m0-results.json
+          jq '{title,company,datePosted}' m0-results.json
 
       - name: Upload M0 results
         uses: actions/upload-artifact@v4
