@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlparse
 
 import yaml
 
-from ingest.adapters.brightermonday import BrighterMondayAdapter
+from ingest.adapters.brightermonday import BrighterMondayAdapter, has_nontech_board_title
 from ingest.adapters.corporate_staffing import CorporateStaffingAdapter
 from ingest.adapters.elevolt import ElevoltAdapter
 from ingest.adapters.employer_boards import AshbyEmployerAdapter, SocialDiscoveryAdapter
@@ -113,6 +113,11 @@ def build_jobs(
             reject(raw, "non_technical_function")
             continue
         job = canonicalize_raw_job(raw)
+        if raw.source_id == "brightermonday" and has_nontech_board_title(
+            classification_title(raw.title, raw.company), category=job.category
+        ):
+            reject(raw, "non_technical_function")
+            continue
         if job.category:
             technical_jobs.append(job)
         else:
@@ -150,6 +155,16 @@ def run_ingestion(
         for job in read_json(output_dir / "canonical/jobs.json", {"jobs": []})["jobs"]
         if (retained := retained_job(job)) is not None
         and (not retained["job_id"].startswith("hiringcafe:") or retained.get("category"))
+        and not (
+            retained["job_id"].startswith("brightermonday:")
+            and has_nontech_board_title(
+                classification_title(
+                    retained["title"],
+                    retained.get("hiring_company") or retained.get("posting_company"),
+                ),
+                category=retained.get("category"),
+            )
+        )
     ]
     previous_health = read_json(output_dir / "state/health.json", {"sources": {}})["sources"]
     previous_health = {k: v for k, v in previous_health.items() if not is_retired_source(k)}

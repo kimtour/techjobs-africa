@@ -117,3 +117,23 @@ def test_relative_posting_day_uses_only_explicit_source_relative_dates() -> None
     assert _relative_listing_day("1 month ago", today) == date(2026, 8, 29)
     assert _relative_listing_day("1 month ago", date(2026, 3, 31)) == date(2026, 2, 28)
     assert _relative_listing_day("New", today) is None
+
+
+def test_general_jobs_page_excludes_nontech_project_managers():
+    from ingest.main import build_jobs
+
+    roles = [
+        "Structural/Civil Engineer / Project Manager",
+        "Conference Project Manager",
+        "Project Manager — Energy Transmission",
+        "Project Manager — Infrastructure Projects",
+        "Technical Project Manager — ICT Projects",
+    ]
+    root = "https://www.brightermonday.co.ke/jobs"
+    jobs, _ = parse_brightermonday_listing_page(
+        "".join(
+            _listing(title, f"role-{i}", "Example", "Nairobi") for i, title in enumerate(roles)
+        ),
+        root,
+    )
+    assert [job.title for job in build_jobs(jobs)] == [roles[-1]]

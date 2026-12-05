@@ -30,7 +30,30 @@ _NON_SOFTWARE_ENGINEERING_TITLES = (
     "chemical engineering",
     "industrial engineer",
     "industrial engineering",
+    "structural engineer",
+    "structural engineering",
 )
+
+
+_NONTECH_PROJECT = re.compile(
+    r"\b(?:conference|reforestation|energy transmission|physical security)\b", re.I
+)
+_TECH_PROJECT = re.compile(
+    r"\b(?:technical|technology|digital|software|data|IT|ICT|cloud|ERP|"
+    r"network|telecom(?:munications)?|systems?|cybersecurity|infrastructure technology)\b",
+    re.I,
+)
+
+
+def has_nontech_board_title(title: str, *, category: str | None = None) -> bool:
+    """Guard against unrelated project and engineering titles on the all-jobs board."""
+    if _is_non_software_engineering_title(title):
+        return True
+    return (
+        category == "Technical Product"
+        and bool(re.search(r"\bproject manager\b", title, re.I))
+        and (bool(_NONTECH_PROJECT.search(title)) or not _TECH_PROJECT.search(title))
+    )
 
 
 def _external_id(url: str) -> str:
