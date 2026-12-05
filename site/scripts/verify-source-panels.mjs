@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
-import { listingExpiresAt } from '../src/lib/job-expiry.js';
 
 const document = new JSDOM(readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')).window.document;
 const hiringCafe = new URL(document.querySelector('#hiringcafe-search').href);
@@ -15,10 +14,10 @@ assert.deepEqual(search.locations[0].options.flexible_regions, [
 ]);
 assert.deepEqual(search.locations[1].workplace_types, ['Remote']);
 const payload = JSON.parse(readFileSync(new URL('../src/data/jobs.json', import.meta.url), 'utf8'));
-const retired = source => ['bebee', 'ashby'].includes(source) || source.startsWith('employer_');
+const retired = source => ['bebee', 'ashby', 'verified_ats'].includes(source) || source.startsWith('employer_');
 const expected = payload.jobs.filter(job => job.status === 'ACTIVE'
   && job.eligibility_level !== 'RESTRICTED'
-  && !(Date.parse(listingExpiresAt(job)) <= Date.now())
+  && !(job.job_id.startsWith('himalayas:') && job.deadline_at && Date.parse(job.deadline_at) <= Date.now())
   && !retired(job.job_id.split(':')[0])
   && job.sources.some(source => !retired(source)));
 const allCards = [...document.querySelectorAll('[data-source="all"] [data-job-id]')];
@@ -64,16 +63,6 @@ for (const [source, name, home] of [['jobicy', 'Jobicy', 'https://jobicy.com/'],
       assert(card.querySelector('.source')?.textContent.includes(name));
     }
   }
-}
-const verified = expected.filter(job => job.sources.includes('verified_ats'));
-const verifiedPanel = document.querySelector('[data-source="verified_ats"]');
-assert.deepEqual([...(verifiedPanel?.querySelectorAll('[data-job-id]') ?? [])]
-  .map(card => card.dataset.jobId).sort(), verified.map(job => job.job_id).sort());
-for (const job of verified) {
-  const card = [...verifiedPanel.querySelectorAll('[data-job-id]')].find(card => card.dataset.jobId === job.job_id);
-  assert.match(job.preferred_apply_url, /^https:\/\/(?:job-boards(?:\.eu)?\.greenhouse\.io|jobs\.ashbyhq\.com)\//);
-  assert.equal(card.querySelector('.job-title').href, job.preferred_apply_url);
-  assert.equal(card.dataset.expires, listingExpiresAt(job));
 }
 for (const panel of panels) {
   assert(!retired(panel.dataset.source));

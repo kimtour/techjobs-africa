@@ -1,5 +1,4 @@
 ---
-import { listingExpiresAt } from "../lib/job-expiry.js";
 import Base from "../layouts/Base.astro";
 import HiringCafeSearch from "../components/HiringCafeSearch.astro";
 import {
@@ -77,7 +76,6 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                   <div>
                     <h3 id={`source-${group.sourceId}`}>{feedName(group.sourceId)}</h3>
                     {group.sourceId === "jobicy" && <p class="source-provider">Remote tech jobs · <a href="https://jobicy.com" rel="noreferrer" target="_blank">Source: Jobicy</a></p>}
-                    {group.sourceId === "verified_ats" && <p class="source-provider">Nairobi and Kenya-eligible remote roles · Last 21 days</p>}
                     {group.sourceId === "remoteok" && <p class="source-provider">Remote tech jobs · <a href="https://remoteok.com" rel="noreferrer" target="_blank">Source: Remote OK</a></p>}
                     {group.sourceId === "himalayas" && <p class="source-provider">Kenya-compatible remote jobs · <a href="https://himalayas.app" rel="noreferrer" target="_blank">Source: Himalayas</a></p>}
                     {group.sourceId === "linkedin" && <p class="source-provider">Kenya + Africa remote · Original publisher links</p>}
@@ -107,7 +105,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                       data-index={index}
                       data-category={job.category ?? ""}
                       data-published={listingDate(job)}
-                      data-expires={listingExpiresAt(job)}
+                      data-expires={job.job_id.startsWith("himalayas:") ? job.deadline_at : undefined}
                       data-search={[job.title, companyLabel(job), locationLabel(job), job.category]
                         .filter(Boolean)
                         .join(" ")}

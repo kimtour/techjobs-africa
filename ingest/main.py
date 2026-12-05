@@ -27,7 +27,6 @@ from ingest.adapters.jsearch import GoogleJobsJSearchAdapter, queries_for_day
 from ingest.adapters.myjobmag import MyJobMagAdapter
 from ingest.adapters.openedcareer import OpenedCareerAdapter
 from ingest.adapters.remoteok import RemoteOKAdapter
-from ingest.adapters.verified_ats import FRESHNESS, VerifiedATSAdapter
 from ingest.audit import public_hash, read_json, record_run, run_identity
 from ingest.classify.tech import (
     classification_title,
@@ -49,7 +48,6 @@ ADAPTERS: Mapping[str, AdapterFactory] = {
     "himalayas": HimalayasAdapter,
     "jobicy": JobicyAdapter,
     "remoteok": RemoteOKAdapter,
-    "verified_ats": VerifiedATSAdapter,
     "expertini": ExpertiniSitemapAdapter,
     "brightermonday": BrighterMondayAdapter,
     "corporate_staffing": CorporateStaffingAdapter,
@@ -343,7 +341,7 @@ def run_ingestion(
                 # Remote APIs and JSearch return discovery windows; accepted jobs
                 # accumulate across queries/days. A smaller valid sample is not
                 # evidence of an incomplete inventory. Absence expiry stays off.
-                if source_id in {"jsearch", "himalayas", "jobicy", "remoteok", "verified_ats"}:
+                if source_id in {"jsearch", "himalayas", "jobicy", "remoteok"}:
                     raw_drop = tech_drop = False
                 verified_empty = (
                     source_config[source_id].get("allow_verified_empty", False)
@@ -351,7 +349,7 @@ def run_ingestion(
                     and not fetched
                     and not reference
                 )
-                if source_id in {"himalayas", "jobicy", "remoteok", "verified_ats"} and complete:
+                if source_id in {"himalayas", "jobicy", "remoteok"} and complete:
                     verified_empty = True
                 if (not fetched and not verified_empty) or raw_drop or tech_drop:
                     status = SourceHealthStatus.PARTIAL
@@ -518,24 +516,12 @@ def run_ingestion(
         )
     jobs = [
         job.model_copy(update={"status": JobStatus.EXPIRED})
-        if (job.job_id.startswith("himalayas:") and job.deadline_at and job.deadline_at <= started)
-        or (
-            job.job_id.startswith("verified_ats:")
-            and (
-                (job.published_at and job.published_at + FRESHNESS <= started)
-                or (job.deadline_at and job.deadline_at <= started)
-            )
-        )
+        if job.job_id.startswith("himalayas:") and job.deadline_at and job.deadline_at <= started
         else job
         for job in jobs_by_id.values()
     ]
     # Preserve canonical occurrences; display exact cross-source duplicates once.
-    active_jobs = deduplicate_exact(
-        sorted(
-            (job for job in jobs if job.status == JobStatus.ACTIVE),
-            key=lambda job: not job.job_id.startswith("verified_ats:"),
-        )
-    )
+    active_jobs = deduplicate_exact(job for job in jobs if job.status == JobStatus.ACTIVE)
     previous_active = deduplicate_exact(
         job for job in previous_jobs if job.status == JobStatus.ACTIVE
     )

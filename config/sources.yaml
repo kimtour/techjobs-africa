@@ -380,26 +380,3 @@ sources:
       tos_checked: true
       permission: documented_api_aggregator_reuse
       notes: "M0 verified 23 November 2026; see docs/jobicy-remoteok-discovery.md. Visible text credit and original followed listing links required. No descriptions persisted. Explicit worldwide/Africa/Kenya eligibility and independent technical classification. Recent windows do not permit absence expiry."
-
-  - id: verified_ats
-    name: Verified employer ATS jobs
-    enabled: true
-    supports_absence_expiry: true
-    allow_verified_empty: true
-    discovery_url: "https://developers.ashbyhq.com/docs/public-job-posting-api"
-    method: reviewed_vacancy_ids_and_official_ats_apis
-    production_method: reviewed_vacancy_ids_and_official_ats_apis
-    interval_hours: 12
-    timezone: Africa/Nairobi
-    crawl:
-      max_pages: 1
-      max_requests_per_run: 6
-      request_delay_ms: 1500
-      timeout_seconds: 25
-      retry_delays_seconds: []
-      complete_when: all_reviewed_vacancies_rechecked
-    legal:
-      robots_checked: true
-      tos_checked: true
-      permission: user_authorized_documented_public_ats
-      notes: "HiringCafe used for manual discovery only. Publish minimal vacancy metadata read independently from the listed employers' public Ashby and Greenhouse APIs. M0 verified local and hosted API access in run 47514544896. See docs/source-discovery.md."
