@@ -13,6 +13,11 @@ from ingest.normalize.location import normalize_location
 
 SOURCE_ID = "wellfound"
 LISTING_URL = "https://wellfound.com/location/africa"
+GLOBAL_REMOTE_MODES = {"REMOTE", "ONSITE_OR_REMOTE"}
+EMEA_LABELS = {"emea", "emeabiam", "europe middle east and africa"}
+OTHER_REGION = re.compile(
+    r"\b(?:apac|asia[ -]pacific|europe|latam|latin america|north america)\b", re.I
+)
 NEXT_DATA = re.compile(r'<script\b[^>]*\bid="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 
 
@@ -22,10 +27,38 @@ def _african_location(names: list[str], *, allow_worldwide: bool = False) -> str
         if location.country_code or location.region in {"Africa", "Sub-Saharan Africa"}:
             return name
         if allow_worldwide and (
-            location.region == "Worldwide" or name.casefold().strip() == "anywhere"
+            location.region == "Worldwide" or name.casefold().strip() in {"anywhere", "everywhere"}
         ):
             return "Worldwide"
     return None
+
+
+def _remote_location(record: dict, kind: str | None) -> str | None:
+    if record.get("remote") is not True:
+        return None
+
+    accepted = record.get("acceptedRemoteLocationNames")
+    listed = record.get("locationNames") or []
+    region_hints = {name.casefold().strip() for name in listed}
+    title = record["title"]
+    if accepted:
+        explicit = _african_location(accepted, allow_worldwide=True)
+        if explicit:
+            return explicit
+        if any(name.casefold().strip() in EMEA_LABELS for name in accepted):
+            return "EMEA"
+        return None
+    if region_hints & EMEA_LABELS or re.search(r"\bEMEA\b", title, re.I):
+        return "EMEA"
+    if kind not in GLOBAL_REMOTE_MODES or accepted != []:
+        return None
+    if any(OTHER_REGION.fullmatch(name) for name in listed) and len(listed) == 1:
+        return None
+    if OTHER_REGION.search(title):
+        return None
+    # Wellfound renders an explicit empty remote country list as "Everywhere"
+    # for these remote policies. The office/market list serves a different purpose.
+    return "Worldwide"
 
 
 def _job(record: dict, employer: str) -> RawJob | None:
@@ -33,11 +66,9 @@ def _job(record: dict, employer: str) -> RawJob | None:
     if not re.fullmatch(r"\d+", job_id) or not re.fullmatch(r"[a-z0-9-]+", slug):
         raise ValueError("Unexpected Wellfound job identity.")
     kind = (record.get("remoteConfig") or {}).get("kind")
-    remote_place = _african_location(
-        record.get("acceptedRemoteLocationNames") or [], allow_worldwide=True
-    )
+    remote_place = _remote_location(record, kind)
     office = _african_location(record.get("locationNames") or [])
-    if remote_place and record.get("remote") is True:
+    if remote_place:
         location, workplace = f"Remote · {remote_place}", "Remote"
     elif office and kind != "REMOTE" and (kind or record.get("remote") is False):
         location, workplace = office, "Onsite" if kind == "ONSITE" else None

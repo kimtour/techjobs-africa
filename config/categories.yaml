@@ -70,6 +70,8 @@ categories:
   - machine learning expert
   - machine learning specialist
   - ml engineer
+  - ml scientist
+  - machine learning scientist
   - ml developer
   - deep learning engineer
   - computer vision engineer
@@ -87,6 +89,7 @@ categories:
   title_patterns:
   - '\b(?:AI|ML|machine learning)\b.{0,60}\b(?:engineer(?:ing)?|developer|specialist|consultant|lead|manager|director|trainer|lecturer|coach|guide|mentor|architect|operations|orchestration|evaluation|strategist|transformation)\b'
   - '\b(?:head|director|lead|manager|engineer|trainer|consultant|intern(?:ship)?)\b.{0,35}\b(?:AI|ML|machine learning)\b'
+  - '\b(?:research staff|research scientist|research engineer)\b.{0,24}\bLLMs?\b'
 - key: data-engineering
   title: Data Engineering
   keywords:
@@ -141,6 +144,7 @@ categories:
   - devops engineer
   - devops expert
   - site reliability engineer
+  - incident operations commander
   - sre engineer
   - platform engineer
   - release engineer
@@ -224,6 +228,8 @@ categories:
   - business application specialist
   - system support intern
   - applications & software officer
+  title_patterns:
+  - '\bimplementation engineer\b.{0,24}\bcustomer support\b'
 - key: it-operations
   title: IT Operations
   keywords:

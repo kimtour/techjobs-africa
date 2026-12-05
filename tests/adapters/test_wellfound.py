@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from ingest.adapters.wellfound import WellfoundAdapter
+from ingest.adapters.wellfound import WellfoundAdapter, _job
 from ingest.main import build_jobs
 
 
@@ -47,7 +47,7 @@ def listings(page):
     return f'<script id="__NEXT_DATA__">{json.dumps(data)}</script>'
 
 
-def test_africa_pages_keep_categorized_jobs_with_explicit_remote_location():
+def test_africa_pages_keep_technical_jobs_and_flag_emea_for_verification():
     pages = []
 
     def fetch(request):
@@ -61,7 +61,9 @@ def test_africa_pages_keep_categorized_jobs_with_explicit_remote_location():
 
     assert adapter.crawl_complete
     assert pages == [1, 2]
-    assert [job.job_id for job in jobs] == ["wellfound:1"]
+    assert [job.job_id for job in jobs] == ["wellfound:1", "wellfound:2"]
+    assert jobs[1].region == "EMEA"
+    assert jobs[1].eligibility_level == "VERIFY"
     assert jobs[0].country == "South Africa"
     assert jobs[0].workplace_type == "Remote"
     assert str(jobs[0].preferred_apply_url) == "https://wellfound.com/jobs/1-job-1"
@@ -73,3 +75,70 @@ def test_security_challenge_does_not_complete_crawl():
         with pytest.raises(httpx.HTTPStatusError):
             adapter.fetch()
     assert not adapter.crawl_complete
+
+
+@pytest.mark.parametrize(
+    ("title", "offices", "accepted", "kind", "category", "region"),
+    [
+        (
+            "Senior ML Scientist Edge/Multilingual",
+            ["Lagos"],
+            [],
+            "ONSITE_OR_REMOTE",
+            "AI / Machine Learning",
+            "Worldwide",
+        ),
+        (
+            "Senior Back-End Software Engineer",
+            ["Cairo"],
+            [],
+            "REMOTE",
+            "Software Engineering",
+            "Worldwide",
+        ),
+        (
+            "Research Staff, LLMs [EMEA - Remote]",
+            ["Emeabiam"],
+            [],
+            "REMOTE",
+            "AI / Machine Learning",
+            "EMEA",
+        ),
+        ("Incident Operations Commander - EMEA", ["Emeabiam"], [], None, "DevOps / SRE", "EMEA"),
+        (
+            "Principal Implementation Engineer, Customer Support",
+            ["Emeabiam"],
+            [],
+            None,
+            "Application Support",
+            "EMEA",
+        ),
+        ("Software Engineer", [], ["Everywhere"], None, "Software Engineering", "Worldwide"),
+        ("Engineering Manager", ["Laramie", "Emeabiam"], ["North America"], None, None, None),
+        ("Mobile Software Engineer", ["Apac"], [], "REMOTE", None, None),
+        ("Software Engineer (APAC)", ["Bangkok"], [], "REMOTE", None, None),
+        ("Software Engineer", ["Emeabiam"], ["Ireland"], None, None, None),
+        ("Software Engineer", [], None, "REMOTE", None, None),
+    ],
+)
+def test_reported_job_remote_scope_and_technical_titles(
+    title, offices, accepted, kind, category, region
+):
+    job = _job(
+        {
+            "id": "123",
+            "slug": "example-role",
+            "title": title,
+            "remote": True,
+            "locationNames": offices,
+            "acceptedRemoteLocationNames": accepted,
+            "remoteConfig": {"kind": kind} if kind else None,
+        },
+        "Example",
+    )
+    if category is None:
+        assert job is None
+        return
+    (canonical,) = build_jobs([job])
+    assert (canonical.category, canonical.region) == (category, region)
+    assert canonical.eligibility_level == ("VERIFY" if region == "EMEA" else "CONFIRMED")

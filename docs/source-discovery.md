@@ -215,5 +215,9 @@ The TechKazi owner confirmed Wellfound authorization by corporate email.
 The standard ingestion runner accessed the public Africa page and verified
 listing identities and pagination in [hosted discovery](https://github.com/kimtour/techjobs-africa/actions/runs/47531175686).
 The production adapter reads only the public page's embedded job cards and
-keeps technical jobs with supported African location evidence. A security
+keeps technical jobs with supported African location evidence. An explicit
+empty country list under Wellfound's remote-only or onsite-or-remote mode
+can represent "Everywhere". Regional labels or title restrictions take
+precedence over that fallback. EMEA and Wellfound's Emeabiam label are shown
+with country eligibility to verify. A security
 challenge or failed scan leaves previously accepted listings intact.
