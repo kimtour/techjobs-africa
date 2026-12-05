@@ -26,6 +26,7 @@ from ingest.adapters.hiringcafe import HiringCafeAdapter
 from ingest.adapters.jsearch import GoogleJobsJSearchAdapter, queries_for_day
 from ingest.adapters.myjobmag import MyJobMagAdapter
 from ingest.adapters.openedcareer import OpenedCareerAdapter
+from ingest.adapters.wellfound import WellfoundAdapter
 from ingest.audit import public_hash, read_json, record_run, run_identity
 from ingest.classify.tech import (
     classification_title,
@@ -46,6 +47,7 @@ ADAPTERS: Mapping[str, AdapterFactory] = {
     "jsearch": GoogleJobsJSearchAdapter,
     "himalayas": HimalayasAdapter,
     "hiringcafe": HiringCafeAdapter,
+    "wellfound": WellfoundAdapter,
     "expertini": ExpertiniSitemapAdapter,
     "brightermonday": BrighterMondayAdapter,
     "corporate_staffing": CorporateStaffingAdapter,
@@ -315,6 +317,22 @@ def run_ingestion(
                                 "last_checked_at": attempt_at,
                             }
                         )
+                        for job in source_jobs
+                    ]
+                if source_id in {"openedcareer", "brightermonday"}:
+                    first_seen = {
+                        item.job_id: item.first_seen_at
+                        for item in occurrences
+                        if item.source_id == source_id
+                    }
+                    source_jobs = [
+                        job.model_copy(
+                            update={
+                                "first_seen_at": first_seen.get(job.job_id, attempt_at),
+                            }
+                        )
+                        if job.job_id in first_seen or job.job_id not in previous_for_source
+                        else job
                         for job in source_jobs
                     ]
                 _write_json(

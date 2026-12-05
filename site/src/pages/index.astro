@@ -28,7 +28,7 @@ const sourceGroups = orderedSources
     sourceId,
     jobs: visibleJobs.filter((job) => (job.sources.includes(sourceId) || (sourceId === "linkedin" && job.sources.some((source) => combinedSources.includes(source))))).sort(newestFirst),
   }))
-  .filter((group) => group.jobs.length > 0 || ["linkedin", "himalayas", "hiringcafe"].includes(group.sourceId));
+  .filter((group) => group.jobs.length > 0 || ["linkedin", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId));
 const sourceColumns: (typeof sourceGroups)[] = [[], []];
 const feedGroups = [
   { sourceId: "all", jobs: [...visibleJobs].sort(newestFirst) },
@@ -77,6 +77,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                     {group.sourceId === "elevolt" && <p class="source-provider"><a href="https://jobs.elevolt.co.ke/jobs" rel="noreferrer" target="_blank">Source: Elevolt</a></p>}
                     {group.sourceId === "openedcareer" && <p class="source-provider"><a href="https://openedcareer.com/jobs" rel="noreferrer" target="_blank">Source: OpenedCareer</a></p>}
                     {group.sourceId === "brightermonday" && <p class="source-provider"><a href="https://www.brightermonday.co.ke/jobs" rel="noreferrer" target="_blank">Source: BrighterMonday</a></p>}
+                    {group.sourceId === "wellfound" && <p class="source-provider">Tech jobs in Africa · <a href="https://wellfound.com/location/africa" rel="noreferrer" target="_blank">Source: Wellfound</a></p>}
                     {group.sourceId === "hiringcafe" && <p class="source-provider">Tech jobs in Kenya · Kenya and Africa remote · <a href="https://hiringcafe.com" rel="noreferrer" target="_blank">Source: HiringCafe</a></p>}
                     {group.sourceId === "himalayas" && <p class="source-provider">Kenya-compatible remote jobs · <a href="https://himalayas.app" rel="noreferrer" target="_blank">Source: Himalayas</a></p>}
                     {group.sourceId === "linkedin" && <p class="source-provider">Kenya + Africa remote · Original publisher links</p>}
@@ -128,7 +129,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                         </p>
                         {job.deadline_at && <p class="posted">{job.job_id.startsWith("himalayas:") ? "Listing expires" : "Closes"}: <time datetime={job.deadline_at}>{checkedDateLabel(job.deadline_at)}</time></p>}
                         {job.last_checked_at && <p class="posted">Last checked: <time datetime={job.last_checked_at}>{checkedDateLabel(job.last_checked_at)}</time></p>}
-                        {(["all", "linkedin", "himalayas", "hiringcafe"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "linkedin", "himalayas", "hiringcafe"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
+                        {(["all", "linkedin", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "linkedin", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
                       </div>
                     </li>
                   ))}

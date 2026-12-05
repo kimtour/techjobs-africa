@@ -361,15 +361,25 @@ sources:
       permission: republication_permission_reported_by_site_owner
       notes: "Site owner reported written republication permission and requested automatic refreshes. Use the documented public search API only. M0 verified access locally and on GitHub Actions (47517476735). Publish minimal listing metadata and the original HiringCafe link. Search results are bounded and never used as evidence that missing jobs closed."
 
-
   - id: wellfound
     name: Wellfound Africa
-    enabled: false
+    enabled: true
+    supports_absence_expiry: false
+    bounded_discovery: true
     discovery_url: "https://wellfound.com/location/africa"
-    method: publisher_access_pending
-    production_method: null
+    method: public_html_embedded_listings
+    production_method: public_html_embedded_listings
+    interval_hours: 5
+    timezone: Africa/Nairobi
+    crawl:
+      max_pages: 10
+      max_requests_per_run: 10
+      request_delay_ms: 1000
+      timeout_seconds: 20
+      retry_delays_seconds: []
+      complete_when: page_window_or_pagination_end
     legal:
       robots_checked: true
       tos_checked: true
-      permission: pending_authorized_publisher_access
-      notes: "M0 run 47528018340 received HTTP 200 on GitHub Actions, while a direct local request returned Wellfound's security check. The public terms restrict collection and redistribution. Keep discovery-only pending a publisher-authorized integration."
+      permission: authorization_reported_by_site_owner
+      notes: "TechKazi owner confirmed publisher authorization by corporate email. The standard GitHub runner verified public listing cards in M0 runs 47528018340, 47531071856 and 47531175686. Keep only minimal attributed metadata. A security challenge or failed scan retains previous results."

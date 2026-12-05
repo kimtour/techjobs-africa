@@ -66,7 +66,9 @@ def canonicalize_raw_job(
     )
     # HiringCafe slugs can name another eligible office or include "Global"
     # in the employer name. Use the source's matched location for these cards.
-    location = normalize_location(raw.location if raw.source_id == "hiringcafe" else location_text)
+    location = normalize_location(
+        raw.location if raw.source_id in {"hiringcafe", "wellfound"} else location_text
+    )
     if not any((location.city, location.country, location.workplace_type, location.region)):
         location = normalize_location(SOURCE_COUNTRY_FALLBACKS.get(raw.source_id))
     eligibility_location = (

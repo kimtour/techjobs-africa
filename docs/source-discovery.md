@@ -211,6 +211,9 @@ endpoint to HTML. Its published country picker links to Kenya with
 link. These sources use bounded discovery and the shared technical classifier.
 A listing missing from a bounded scan does not count as closed.
 
-Wellfound's Africa page presented a security check locally. Its collection and
-redistribution terms have not been cleared for TechKazi. The URL is recorded
-for discovery, with production fetching disabled.
+The TechKazi owner confirmed Wellfound authorization by corporate email.
+The standard ingestion runner accessed the public Africa page and verified
+listing identities and pagination in [hosted discovery](https://github.com/kimtour/techjobs-africa/actions/runs/47531175686).
+The production adapter reads only the public page's embedded job cards and
+keeps technical jobs with supported African location evidence. A security
+challenge or failed scan leaves previously accepted listings intact.
