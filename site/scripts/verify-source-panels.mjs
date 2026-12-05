@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { uniqueVacancies } from '../src/lib/reviewed-vacancies.js';
 import { listingExpiresAt } from '../src/lib/retired-sources.js';
 
 const document = new JSDOM(readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')).window.document;
@@ -16,7 +17,7 @@ const expected = payload.jobs.filter(job => job.status === 'ACTIVE'
   && (!job.job_id.startsWith('hiringcafe:') || job.category)
   && job.sources.some(source => !retired(source)));
 const allCards = [...document.querySelectorAll('[data-source="all"] [data-job-id]')];
-assert.deepEqual(allCards.map(card => card.dataset.jobId).sort(), expected.map(job => job.job_id).sort());
+assert.deepEqual(allCards.map(card => card.dataset.jobId).sort(), uniqueVacancies(expected).map(job => job.job_id).sort());
 assert.equal(document.querySelector('[data-source="company_careers"], [data-source="ashby"]'), null);
 assert.equal(document.querySelector('#direct-filter, #employer-filter, #sector-filter'), null);
 assert.equal(document.querySelector('[data-employer], [data-direct], [data-sectors]'), null);

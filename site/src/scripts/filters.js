@@ -91,7 +91,7 @@ function applyFilters(targetGroup) {
       const matches = !expired && matchesSearch && matchesCategory && matchesPeriod(card, period);
       if (matches) {
         matching += 1;
-        ids.push(card.dataset.jobId ?? `${group.dataset.source}:${index}`);
+        ids.push(card.dataset.vacancyId ?? card.dataset.jobId ?? `${group.dataset.source}:${index}`);
       }
       card.hidden = !matches || matching > limit;
     }

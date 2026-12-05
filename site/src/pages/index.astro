@@ -1,5 +1,6 @@
 ---
 import { listingExpiresAt } from "../lib/retired-sources.js";
+import { uniqueVacancies, vacancyId } from "../lib/reviewed-vacancies.js";
 import Base from "../layouts/Base.astro";
 import {
   companyLabel,
@@ -16,6 +17,7 @@ import {
 } from "../lib/jobs";
 
 const visibleJobs = jobs.filter((job) => job.eligibility_level !== "RESTRICTED");
+const allJobs = uniqueVacancies(visibleJobs).sort(newestFirst);
 const categories = [...new Set(visibleJobs.map((job) => job.category).filter(Boolean))].sort();
 const orderedSources = [
   ...sourceOrder,
@@ -31,7 +33,7 @@ const sourceGroups = orderedSources
   .filter((group) => group.jobs.length > 0 || ["linkedin", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId));
 const sourceColumns: (typeof sourceGroups)[] = [[], []];
 const feedGroups = [
-  { sourceId: "all", jobs: [...visibleJobs].sort(newestFirst) },
+  { sourceId: "all", jobs: allJobs },
   ...sourceGroups,
 ];
 feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length].push(group));
@@ -47,7 +49,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
   <section class="results" aria-labelledby="jobs-heading">
     <div class="results-heading">
       <h2 id="jobs-heading">Open roles</h2>
-      <p id="job-count">{visibleJobs.length} active roles</p>
+      <p id="job-count">{allJobs.length} active roles</p>
     </div>
     {
       visibleJobs.length ? (
@@ -104,6 +106,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                       class="job-card"
                       data-source-card
                       data-job-id={job.job_id}
+                      data-vacancy-id={vacancyId(job.job_id) === job.job_id ? undefined : vacancyId(job.job_id)}
                       data-index={index}
                       data-category={job.category ?? ""}
                       data-published={listingDate(job)}
