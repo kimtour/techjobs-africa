@@ -19,23 +19,22 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install M0 dependencies
+      - name: Probe the HiringCafe documented public search
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements-m0.txt
-
-      - name: Run M0 discovery probe
-        env:
-          CRAWLER_CONTACT_URL: ${{ vars.CRAWLER_CONTACT_URL }}
-          CRAWLER_CONTACT_EMAIL: ${{ vars.CRAWLER_CONTACT_EMAIL }}
-          M0_ENV: github-actions
-        run: |
-          python ingest/m0_probe.py
+          mkdir -p docs
+          : > docs/source-discovery.md
+          endpoint=https://hiringcafe.com/api/mcp
+          for spec in "Kenya:Onsite" "Kenya:Hybrid" "Kenya:Remote" "Africa:Remote"; do
+            request=$(jq -nc --arg loc "${spec%:*}" --arg type "${spec#*:}" '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_jobs","arguments":{"location":$loc,"workplace_types":[$type],"limit":25}}}')
+            curl -fsS --max-time 25 "$endpoint" \
+              -H 'Content-Type: application/json' \
+              -H 'Accept: application/json, text/event-stream' \
+              --data-binary "$request" \
+              | jq -ce --arg spec "$spec" '.result.content[0].text | split("\n")[0] | select(startswith("## HiringCafe job results")) | {spec:$spec,status:200,summary:.}' >> m0-results.jsonl
+          done
+          jq -s . m0-results.jsonl > m0-results.json
+          cat m0-results.json
 
       - name: Upload M0 results
         uses: actions/upload-artifact@v4
