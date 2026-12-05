@@ -25,7 +25,7 @@ jobs:
           from html.parser import HTMLParser
           from urllib.request import Request, urlopen
           from collections import Counter
-          import json
+          import json, re
           class Listing(HTMLParser):
               def __init__(self):
                   super().__init__()
@@ -48,5 +48,25 @@ jobs:
                 'security_check':'Security Check | Wellfound' in html, 'job_links':len(set(parser.links)),
                 'fields':parser.fields.most_common(35),'job_link_sample':parser.links[:3],
                 'next_data':'__NEXT_DATA__' in html,'next_link':'rel="next"' in html}))
+              next_data = re.search(r'<script[^>]+id="__NEXT_DATA__"[^>]*>(.*?)</script>',html,re.S)
+              if next_data:
+                  data = json.loads(next_data[1])
+                  def inspect(value, path=()):
+                      if len(path)>8:
+                          return
+                      if isinstance(value, dict):
+                          keys=set(value)
+                          if any(re.search(r'job|listing|location|startup|slug',key,re.I) for key in keys):
+                              label='.'.join(path)
+                              if label.startswith('props'):
+                                  print(label, sorted(keys)[:55])
+                                  if 'title' in keys and len(path)>3:
+                                      print('sample shape', {k: v if k in {'title','id','slug','remote','location','locations','name','jobType','createdAt','publishedAt','updatedAt','remoteLocation','remotePolicy'} else type(v).__name__ for k,v in value.items() if k not in {'description','descriptionHtml'}})
+                          for k,v in list(value.items())[:16]:
+                              inspect(v, (*path,k))
+                      elif isinstance(value,list) and value:
+                          inspect(value[0],(*path,'0'))
+                  inspect(data)
+              print('pagination', list(dict.fromkeys(re.findall(r'href="([^"]*(?:page=|/location/africa)[^"]*)"',html)))[:20])
               assert parser.links and 'Security Check | Wellfound' not in html
           PYRUN
