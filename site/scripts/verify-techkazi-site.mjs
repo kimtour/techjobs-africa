@@ -15,6 +15,10 @@ async function verify() {
   if (document.querySelector('[data-source="company_careers"], [data-source="ashby"], #direct-filter, #employer-filter, #sector-filter')) {
     throw new Error("Retired feed panel or filters remain live");
   }
+  if (document.querySelector('#hiringcafe-search, .external-search')
+    || document.querySelector('.results-heading')?.nextElementSibling?.id !== 'job-filters') {
+    throw new Error("Live job filters must immediately follow the Open roles heading");
+  }
   if (document.title !== built.title || document.querySelector(".eyebrow")?.textContent !== "TechKazi") {
     throw new Error("Live TechKazi branding does not match the build");
   }
