@@ -8,7 +8,7 @@ assert.equal(document.querySelector('#hiringcafe-search, .external-search'), nul
 const resultsHeading = document.querySelector('.results-heading');
 assert.equal(resultsHeading?.nextElementSibling?.id, 'job-filters');
 const payload = JSON.parse(readFileSync(new URL('../src/data/jobs.json', import.meta.url), 'utf8'));
-const retired = source => ['bebee', 'ashby', 'verified_ats'].includes(source) || source.startsWith('employer_');
+const retired = source => ['bebee', 'ashby', 'verified_ats', 'jobicy', 'remoteok'].includes(source) || source.startsWith('employer_');
 const expected = payload.jobs.filter(job => job.status === 'ACTIVE'
   && job.eligibility_level !== 'RESTRICTED'
   && !(Date.parse(listingExpiresAt(job)) <= Date.now())
@@ -44,7 +44,7 @@ for (const job of expectedHimalayas) {
     }
   }
 }
-for (const [source, name, home] of [['jobicy', 'Jobicy', 'https://jobicy.com/'], ['remoteok', 'Remote OK', 'https://remoteok.com/'], ['hiringcafe', 'HiringCafe', 'https://hiringcafe.com/']]) {
+for (const [source, name, home] of [['hiringcafe', 'HiringCafe', 'https://hiringcafe.com/']]) {
   const panel = document.querySelector(`[data-source="${source}"]`);
   assert(panel, `${name} retains its panel when empty`);
   assert.equal(panel.querySelector('.source-provider a')?.href, home);

@@ -16,12 +16,9 @@ from ingest.classify.evidence import enrich_listing_jobs
 from ingest.models import RawJob
 
 SOURCE_ID = "brightermonday"
-LISTING_URLS = (
-    "https://www.brightermonday.co.ke/jobs/engineering-technology",
-    "https://www.brightermonday.co.ke/jobs/software-data",
-)
+LISTING_URL = "https://www.brightermonday.co.ke/jobs"
 _ENGINEERING_TECHNOLOGY_PATH = "/jobs/engineering-technology"
-_ALLOWED_PATHS = frozenset({_ENGINEERING_TECHNOLOGY_PATH, "/jobs/software-data"})
+_ALLOWED_PATHS = frozenset({"/jobs", _ENGINEERING_TECHNOLOGY_PATH, "/jobs/software-data"})
 _NON_SOFTWARE_ENGINEERING_TITLES = (
     "mechanical engineer",
     "mechanical engineering",
@@ -51,6 +48,7 @@ class _ListingPageParser(HTMLParser):
         self.next_page: str | None = None
         self._card: dict[str, object] | None = None
         self._card_div_depth = 0
+        self._card_tag = ""
         self._capture_company = False
         self._capture_badge = False
         self._relative_date_div_depth: int | None = None
@@ -61,8 +59,9 @@ class _ListingPageParser(HTMLParser):
             self._set_next_page(attributes.get("href"))
         if tag == "a" and attributes.get("rel") == "next":
             self._set_next_page(attributes.get("href"))
-        if tag == "div" and attributes.get("data-cy") == "listing-cards-components":
+        if tag in {"div", "article"} and attributes.get("data-cy") == "listing-cards-components":
             self._card = {"badges": []}
+            self._card_tag = tag
             self._card_div_depth = 1
             return
         if self._card is None:
@@ -79,15 +78,19 @@ class _ListingPageParser(HTMLParser):
             title = attributes.get("title")
             if title:
                 self._card["title"] = title
-        if tag == "p" and "text-blue-700" in classes and "mt-3" in classes:
+        if (tag == "p" and "text-blue-700" in classes and "mt-3" in classes) or (
+            tag in {"a", "span"} and {"truncate", "text-text-secondary"} <= set(classes.split())
+        ):
             self._capture_company = True
-        if tag == "span" and "bg-brand-secondary-100" in classes:
+        if tag == "span" and (
+            "bg-brand-secondary-100" in classes or classes == "inline-flex items-center gap-1"
+        ):
             self._capture_badge = True
 
     def handle_endtag(self, tag: str) -> None:
         if self._card is None:
             return
-        if tag == "p":
+        if tag in {"p", "a", "span"}:
             self._capture_company = False
         if tag == "span":
             self._capture_badge = False
@@ -95,12 +98,17 @@ class _ListingPageParser(HTMLParser):
             if self._relative_date_div_depth == self._card_div_depth:
                 self._relative_date_div_depth = None
             self._card_div_depth -= 1
-            if self._card_div_depth == 0:
+            if self._card_tag == "div" and self._card_div_depth == 0:
                 self._append_card()
                 self._card = None
                 self._capture_company = False
                 self._capture_badge = False
                 self._relative_date_div_depth = None
+        if tag == "article" and self._card_tag == "article":
+            self._append_card()
+            self._card = None
+            self._capture_company = False
+            self._capture_badge = False
 
     def handle_data(self, data: str) -> None:
         if self._card is None:
@@ -114,6 +122,8 @@ class _ListingPageParser(HTMLParser):
             badges = self._card["badges"]
             assert isinstance(badges, list)
             badges.append(value)
+        elif self._card_tag == "article" and value.startswith("Posted "):
+            self._card["relative_date"] = value.removeprefix("Posted ")
         elif self._relative_date_div_depth is not None:
             self._card["relative_date"] = f"{self._card.get('relative_date', '')} {value}".strip()
 
@@ -203,7 +213,7 @@ class BrighterMondayAdapter:
     def __init__(
         self,
         client: httpx.Client | None = None,
-        listing_urls: tuple[str, ...] = LISTING_URLS,
+        listing_urls: tuple[str, ...] = (LISTING_URL,),
         request_delay_seconds: float = 1.5,
         today: date | None = None,
         max_pages: int = 40,
@@ -223,9 +233,7 @@ class BrighterMondayAdapter:
         request_count = 0
         for listing_url in self.listing_urls:
             page_url: str | None = listing_url
-            while page_url and page_url not in visited:
-                if request_count >= self.max_pages:
-                    return list(jobs_by_id.values())
+            while page_url and page_url not in visited and request_count < self.max_pages:
                 if request_count:
                     sleep(self.request_delay_seconds)
                 response = self._client.get(page_url, timeout=15.0)

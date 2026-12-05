@@ -12,7 +12,7 @@ async function verify() {
   const response = await fetch(`${origin}/`, { signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`TechKazi page returned HTTP ${response.status}`);
   const document = new JSDOM(await response.text()).window.document;
-  if (document.querySelector('[data-source="company_careers"], [data-source="ashby"], #direct-filter, #employer-filter, #sector-filter')) {
+  if (document.querySelector('[data-source="company_careers"], [data-source="ashby"], [data-source="jobicy"], [data-source="remoteok"], #direct-filter, #employer-filter, #sector-filter')) {
     throw new Error("Retired feed panel or filters remain live");
   }
   if (document.querySelector('#hiringcafe-search, .external-search')
@@ -28,7 +28,7 @@ async function verify() {
       throw new Error("Live canonical or sharing address is incorrect");
     }
   }
-  for (const [source, home] of [['jobicy', 'https://jobicy.com/'], ['remoteok', 'https://remoteok.com/'], ['hiringcafe', 'https://hiringcafe.com/']]) {
+  for (const [source, home] of [['hiringcafe', 'https://hiringcafe.com/']]) {
     const actual = document.querySelector(`[data-source="${source}"]`);
     const expected = built.querySelector(`[data-source="${source}"]`);
     if (source === 'hiringcafe' && !expected && !actual) continue;
@@ -44,6 +44,20 @@ async function verify() {
       if (card.querySelector('.job-title')?.relList.contains('nofollow')) {
         throw new Error(`${source} application link must be followed`);
       }
+    }
+  }
+  for (const [source, url] of [
+    ['elevolt', 'https://jobs.elevolt.co.ke/jobs'],
+    ['openedcareer', 'https://openedcareer.com/jobs'],
+    ['brightermonday', 'https://www.brightermonday.co.ke/jobs'],
+  ]) {
+    if (!built.querySelector(`[data-source="${source}"]`)) continue;
+    const panel = document.querySelector(`[data-source="${source}"]`);
+    if (panel?.querySelector('.source-provider a')?.href !== url) {
+      throw new Error(`${source} live source link does not match the requested address`);
+    }
+    for (const card of panel.querySelectorAll('[data-job-id]')) {
+      if (!card.dataset.category) throw new Error(`${source} contains an uncategorized listing`);
     }
   }
   const h = document.querySelector('[data-source="himalayas"]');

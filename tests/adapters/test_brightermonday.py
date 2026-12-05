@@ -71,20 +71,22 @@ def test_fetch_follows_the_published_next_page_link() -> None:
     assert client.calls == [root, page_two]
 
 
-def test_fetches_each_approved_category_page() -> None:
-    engineering = "https://www.brightermonday.co.ke/jobs/engineering-technology"
-    software_data = "https://www.brightermonday.co.ke/jobs/software-data"
-    client = _PaginatedClient(
-        {
-            engineering: _listing("Software Engineer", "software-engineer", "Co", "Nairobi"),
-            software_data: _listing("Data Engineer", "data-engineer", "Co", "Nairobi"),
-        }
-    )
-
+def test_default_fetch_reads_current_all_jobs_cards() -> None:
+    root = "https://www.brightermonday.co.ke/jobs"
+    card = """
+    <article data-cy="listing-cards-components">
+      <a data-cy="listing-title-link" href="/listings/software-engineer"
+        title="Software Engineer">Software Engineer</a>
+      <span class="truncate text-text-secondary">Example Ltd</span>
+      <span>Posted today</span>
+      <span class="inline-flex items-center gap-1">Nairobi</span>
+    </article>"""
+    client = _PaginatedClient({root: card})
     jobs = BrighterMondayAdapter(client=client, request_delay_seconds=0).fetch()
-
-    assert [job.title for job in jobs] == ["Software Engineer", "Data Engineer"]
-    assert client.calls == [engineering, software_data]
+    assert [(job.title, job.company, job.location) for job in jobs] == [
+        ("Software Engineer", "Example Ltd", "Nairobi")
+    ]
+    assert client.calls == [root]
 
 
 def test_engineering_category_excludes_non_software_engineering_disciplines() -> None:

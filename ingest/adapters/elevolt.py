@@ -1,7 +1,9 @@
-"""Adapter for Elevolt’s approved public job-listing API."""
+"""Adapter for Elevolt’s public jobs page."""
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from time import sleep
@@ -13,7 +15,8 @@ from ingest.classify.evidence import description_technical_context
 from ingest.models import RawJob
 
 SOURCE_ID = "elevolt"
-API_URL = "https://api.elevolt.co.ke/api/jobposts/filter"
+LISTING_URL = "https://jobs.elevolt.co.ke/jobs"
+NEXT_DATA = re.compile(r'<script\b[^>]*\bid="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
 JOB_URL_TEMPLATE = "https://jobs.elevolt.co.ke/job/{slug}"
 
 
@@ -68,7 +71,7 @@ class ElevoltAdapter:
         request_delay_seconds: float = 1.5,
     ) -> None:
         self._client = client or httpx.Client(
-            headers={"Accept": "application/json", "User-Agent": "TechKaziBot/0.1"}
+            headers={"Accept": "text/html", "User-Agent": "TechKaziBot/0.1"}
         )
         self.max_pages = max_pages
         self.request_delay_seconds = request_delay_seconds
@@ -79,17 +82,19 @@ class ElevoltAdapter:
         for page in range(1, self.max_pages + 1):
             if page > 1:
                 sleep(self.request_delay_seconds)
-            response = self._client.post(
-                API_URL, json={"skill": "software_it", "page": page}, timeout=15.0
-            )
+            response = self._client.get(LISTING_URL, params={"page": page}, timeout=15.0)
             response.raise_for_status()
-            payload = response.json()
-            if not isinstance(payload, Mapping):
-                raise ValueError("Elevolt response must be a JSON object.")
+            match = NEXT_DATA.search(response.text)
+            if not match:
+                raise ValueError("Elevolt listings data is missing.")
+            props = json.loads(match[1])["props"]["pageProps"]
+            queries = props["dehydratedState"]["queries"]
+            payload = next(q["state"]["data"] for q in queries if q["queryKey"][0] == "jobPosts")
+            meta = payload["meta"]
+            if meta["current_page"] != page or not isinstance(meta["last_page"], int):
+                raise ValueError("Unexpected Elevolt page identity.")
             jobs.extend(parse_elevolt_jobs(payload))
-            meta = payload.get("meta")
-            last_page = meta.get("last_page") if isinstance(meta, Mapping) else None
-            if isinstance(last_page, int) and page >= last_page:
-                self.crawl_complete = True
+            if page >= meta["last_page"]:
                 break
+        self.crawl_complete = True
         return jobs

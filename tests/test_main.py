@@ -42,8 +42,6 @@ def test_approved_sources_exclude_discovery_and_disabled_sources():
         "blacksmith",
         "sdg",
         "himalayas",
-        "jobicy",
-        "remoteok",
         "hiringcafe",
     ]
 
@@ -62,7 +60,7 @@ def test_run_isolates_a_failed_source_and_writes_static_output(tmp_path):
     assert "description" not in public_jobs["jobs"][0]
 
 
-@pytest.mark.parametrize("retired_source", ["employer_old", "ashby"])
+@pytest.mark.parametrize("retired_source", ["employer_old", "ashby", "jobicy", "remoteok"])
 def test_retired_sources_are_removed_from_saved_state_and_public_output(tmp_path, retired_source):
     from ingest.models import CanonicalJob
 

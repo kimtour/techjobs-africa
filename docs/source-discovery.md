@@ -199,3 +199,18 @@ other TechKazi sources. No publication-age filter is applied.
 Keep only minimal job metadata and link to HiringCafe. Full descriptions never
 enter the stored export. Results missing from a bounded search do not count
 as closures.
+
+## Public job page changes, 5 December 2026
+
+[Hosted M0 discovery](https://github.com/kimtour/techjobs-africa/actions/runs/47528018340)
+confirmed the four requested entry URLs were accessible from GitHub Actions.
+Elevolt provides paginated job metadata in the public page's embedded data.
+OpenedCareer now serves rendered job cards and redirects the legacy WordPress
+endpoint to HTML. Its published country picker links to Kenya with
+`country=KE`. BrighterMonday's all-jobs page exposes job cards and a next-page
+link. These sources use bounded discovery and the shared technical classifier.
+A listing missing from a bounded scan does not count as closed.
+
+Wellfound's Africa page presented a security check locally. Its collection and
+redistribution terms have not been cleared for TechKazi. The URL is recorded
+for discovery, with production fetching disabled.

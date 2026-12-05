@@ -31,9 +31,9 @@ def _merge(primary: CanonicalJob, duplicate: CanonicalJob) -> CanonicalJob:
             "source_publisher": primary.source_publisher or duplicate.source_publisher,
             "preferred_apply_url": (
                 primary.preferred_apply_url
-                if set(primary.sources) & {"himalayas", "jobicy", "remoteok"}
+                if "himalayas" in primary.sources
                 else duplicate.preferred_apply_url
-                if set(duplicate.sources) & {"himalayas", "jobicy", "remoteok"}
+                if "himalayas" in duplicate.sources
                 else primary.preferred_apply_url
             ),
             "source_updated_at": max(

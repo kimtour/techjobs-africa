@@ -1,12 +1,11 @@
 /** Filter old accepted exports until ingestion migrates the private snapshot.
  * @param {string} source
  */
-const isRetiredSource = source => ['bebee', 'ashby', 'verified_ats'].includes(source) || source.startsWith('employer_');
+const isRetiredSource = source => ['bebee', 'ashby', 'verified_ats', 'jobicy', 'remoteok'].includes(source) || source.startsWith('employer_');
 
 /** @param {import('./jobs').Job} job */
 export function listingExpiresAt(job) {
   if (job.job_id.startsWith('himalayas:')) return job.deadline_at;
-
 }
 
 /** @param {import('./jobs').Job} job */

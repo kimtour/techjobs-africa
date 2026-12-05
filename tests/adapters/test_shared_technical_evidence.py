@@ -8,7 +8,6 @@ from ingest.adapters.corporate_staffing import parse_corporate_staffing_jobs
 from ingest.adapters.elevolt import parse_elevolt_jobs
 from ingest.adapters.employer_boards import SDG_URL, parse_ashby_jobs, parse_sdg_job
 from ingest.adapters.jsearch import parse_record
-from ingest.adapters.openedcareer import parse_openedcareer_jobs
 from ingest.main import build_jobs
 
 TITLE = "Technical Manager"
@@ -16,19 +15,14 @@ BODY = "<p>SQL Server and API design. SYNTHETIC_BODY_SENTINEL</p>"
 
 
 def parse(source):
-    if source in ("corporate_staffing", "openedcareer"):
+    if source == "corporate_staffing":
         record = {
             "id": 123,
             "title": {"rendered": TITLE},
             "link": "https://example.com/jobs/123",
             "content": {"rendered": BODY},
         }
-        parser = (
-            parse_corporate_staffing_jobs
-            if source == "corporate_staffing"
-            else parse_openedcareer_jobs
-        )
-        return parser([record])[0]
+        return parse_corporate_staffing_jobs([record])[0]
     if source == "elevolt":
         return parse_elevolt_jobs(
             {
@@ -79,9 +73,7 @@ def parse(source):
     )
 
 
-@pytest.mark.parametrize(
-    "source", ["corporate_staffing", "openedcareer", "elevolt", "camunda", "jsearch", "sdg"]
-)
+@pytest.mark.parametrize("source", ["corporate_staffing", "elevolt", "camunda", "jsearch", "sdg"])
 def test_each_api_uses_own_evidence_and_keeps_native_identity_without_body(source):
     raw = parse(source)
     assert raw.technical_context == "technical_engineering_management"

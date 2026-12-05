@@ -130,25 +130,27 @@ sources:
   - id: brightermonday
     name: BrighterMonday Kenya
     enabled: true
-    discovery_url: "https://www.brightermonday.co.ke/jobs/engineering-technology"
+    supports_absence_expiry: false
+    bounded_discovery: true
+    discovery_url: "https://www.brightermonday.co.ke/jobs"
     method: public_html_pagination
     production_method: public_html_pagination
     interval_hours: 2
     timezone: Africa/Nairobi
     crawl:
-      max_pages: 40
-      max_requests_per_run: 60
+      max_pages: 15
+      max_requests_per_run: 25
       request_delay_ms: 1500
       timeout_seconds: 15
       retry_delays_seconds: [5, 20]
-      complete_when: published_next_link_absent
+      complete_when: page_window_or_pagination_end
     closed_markers: []
     ttl_days: 30
     legal:
       robots_checked: true
       tos_checked: true
       permission: approved_by_source_owner
-      notes: "Source owner granted fair-use, attributed access by phone on 2026-09-29. Use only the public Engineering & Technology and Software & Data category pages; do not persist descriptions, salary, or contacts."
+      notes: "Source owner granted fair-use, attributed access by phone on 2026-09-29. Public Kenya jobs listing, with TechKazi technical classification. Do not persist descriptions, salary, or contacts."
 
   - id: fuzu
     name: Fuzu Kenya
@@ -176,19 +178,20 @@ sources:
   - id: openedcareer
     name: OpenedCareer
     enabled: true
-    discovery_url: "https://openedcareer.com/job-category/computer-science/"
-    method: public_wordpress_json
-    production_method: public_wordpress_json
-    api_url: "https://openedcareer.com/wp-json/wp/v2/job_listing"
+    supports_absence_expiry: false
+    bounded_discovery: true
+    discovery_url: "https://openedcareer.com/jobs"
+    method: public_html_pagination
+    production_method: public_html_pagination
     interval_hours: 2
-    timezone: null
+    timezone: Africa/Nairobi
     crawl:
       max_pages: 10
-      max_requests_per_run: 20
+      max_requests_per_run: 25
       request_delay_ms: 1500
       timeout_seconds: 15
       retry_delays_seconds: [5, 20]
-      complete_when: unknown
+      complete_when: page_window_or_pagination_end
     closed_markers: []
     ttl_days: 30
     legal:
@@ -200,19 +203,20 @@ sources:
   - id: elevolt
     name: Elevolt Kenya
     enabled: true
-    discovery_url: "https://jobs.elevolt.co.ke/jobs/category/software-it?page=1&location=&type=&qualification=&search="
-    method: public_json
-    production_method: public_json
-    api_url: "https://api.elevolt.co.ke/api/jobposts/filter"
+    supports_absence_expiry: false
+    bounded_discovery: true
+    discovery_url: "https://jobs.elevolt.co.ke/jobs"
+    method: public_html_embedded_listings
+    production_method: public_html_embedded_listings
     interval_hours: 2
     timezone: Africa/Nairobi
     crawl:
       max_pages: 10
-      max_requests_per_run: 20
+      max_requests_per_run: 25
       request_delay_ms: 1500
       timeout_seconds: 15
       retry_delays_seconds: [5, 20]
-      complete_when: unknown
+      complete_when: page_window_or_pagination_end
     closed_markers: []
     ttl_days: 30
     legal:
@@ -335,52 +339,6 @@ sources:
       permission: api_terms_clause_113
       notes: "M0 verified 200 JSON and allowed robots access on 23 November 2026. Own-site display permitted with Himalayas attribution and unchanged API applicationLink. No downstream syndication or JobPosting structured data. Kenya/worldwide country restrictions and UTC+3 timezone compatibility required. Descriptions processed only in memory. Bounded discovery does not support absence expiry; use supplied expiryDate and authoritative 410 status checks."
 
-  - id: jobicy
-    name: Jobicy
-    enabled: true
-    supports_absence_expiry: false
-    discovery_url: "https://jobicy.com/jobs-rss-feed"
-    method: documented_public_jobs_api
-    production_method: documented_public_jobs_api
-    interval_hours: 5
-    timezone: Africa/Nairobi
-    crawl:
-      max_pages: 20
-      max_requests_per_run: 32
-      request_delay_ms: 1200
-      timeout_seconds: 30
-      retry_delays_seconds: []
-      complete_when: documented_recent_feed_window_complete
-    allow_verified_empty: true
-    legal:
-      robots_checked: true
-      tos_checked: true
-      permission: documented_api_aggregator_reuse
-      notes: "M0 verified 23 November 2026; see docs/jobicy-remoteok-discovery.md. Visible text credit and original followed listing links required. No descriptions persisted. Explicit worldwide/Africa/Kenya eligibility and independent technical classification. Recent windows do not permit absence expiry."
-
-  - id: remoteok
-    name: Remote OK
-    enabled: true
-    supports_absence_expiry: false
-    discovery_url: "https://remoteok.com/faq"
-    method: documented_public_jobs_api
-    production_method: documented_public_jobs_api
-    interval_hours: 5
-    timezone: Africa/Nairobi
-    crawl:
-      max_pages: 1
-      max_requests_per_run: 2
-      request_delay_ms: 1200
-      timeout_seconds: 30
-      retry_delays_seconds: []
-      complete_when: documented_recent_feed_window_complete
-    allow_verified_empty: true
-    legal:
-      robots_checked: true
-      tos_checked: true
-      permission: documented_api_aggregator_reuse
-      notes: "M0 verified 23 November 2026; see docs/jobicy-remoteok-discovery.md. Visible text credit and original followed listing links required. No descriptions persisted. Explicit worldwide/Africa/Kenya eligibility and independent technical classification. Recent windows do not permit absence expiry."
-
   - id: hiringcafe
     name: HiringCafe
     enabled: true
@@ -402,3 +360,16 @@ sources:
       tos_checked: true
       permission: republication_permission_reported_by_site_owner
       notes: "Site owner reported written republication permission and requested automatic refreshes. Use the documented public search API only. M0 verified access locally and on GitHub Actions (47517476735). Publish minimal listing metadata and the original HiringCafe link. Search results are bounded and never used as evidence that missing jobs closed."
+
+
+  - id: wellfound
+    name: Wellfound Africa
+    enabled: false
+    discovery_url: "https://wellfound.com/location/africa"
+    method: publisher_access_pending
+    production_method: null
+    legal:
+      robots_checked: true
+      tos_checked: true
+      permission: pending_authorized_publisher_access
+      notes: "M0 run 47528018340 received HTTP 200 on GitHub Actions, while a direct local request returned Wellfound's security check. The public terms restrict collection and redistribution. Keep discovery-only pending a publisher-authorized integration."
