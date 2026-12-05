@@ -156,7 +156,7 @@ def probe_source(client: httpx.Client, source: dict) -> dict:
         )
 
         text = response.text
-        sample = " ".join(text[:500].split())
+        sample = "[Omitted to avoid storing job content]"
 
         result.update(
             {
