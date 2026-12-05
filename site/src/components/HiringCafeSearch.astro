@@ -1,0 +1,46 @@
+---
+const kenya = { long_name: "Kenya", short_name: "KE", types: ["country"] };
+const search = new URL("https://hiringcafe.com/classic");
+search.searchParams.set("searchState", JSON.stringify({
+  locations: [
+    {
+      id: "ORY1yZQBoEtHp_8UErTW",
+      types: ["administrative_area_level_1"],
+      address_components: [
+        { long_name: "Nairobi County", short_name: "05", types: ["administrative_area_level_1"] },
+        kenya,
+      ],
+      formatted_address: "Nairobi County, Kenya",
+      population: 4397073,
+      workplace_types: [],
+      options: {
+        flexible_regions: ["anywhere_in_country", "anywhere_in_continent", "anywhere_in_world"],
+      },
+    },
+    {
+      types: ["country"],
+      formatted_address: "Kenya",
+      address_components: [kenya],
+      workplace_types: ["Remote"],
+      options: {},
+      id: "Kenyacountry",
+    },
+  ],
+  dateFetchedPastNDays: 21,
+}));
+---
+
+<aside class="external-search" aria-label="HiringCafe search">
+  <a id="hiringcafe-search" href={search.href}>Search HiringCafe <span aria-hidden="true">↗</span></a>
+  <p>Nairobi County and remote jobs open to Kenya · Last 21 days</p>
+</aside>
+
+<style>
+  .external-search {
+    border-inline-start: 3px solid #385170;
+    margin-block: 1rem;
+    padding-inline-start: .75rem;
+  }
+  a { color: #1264a3; font-weight: 700; text-underline-offset: .15em; }
+  p { color: #666; font-size: .85rem; margin: .3rem 0 0; }
+</style>

@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import HiringCafeSearch from "../components/HiringCafeSearch.astro";
 import {
   companyLabel,
   jobs,
@@ -48,6 +49,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
       <h2 id="jobs-heading">Open roles</h2>
       <p id="job-count">{visibleJobs.length} active roles</p>
     </div>
+    <HiringCafeSearch />
     {
       visibleJobs.length ? (
         <>
