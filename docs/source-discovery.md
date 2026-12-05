@@ -177,3 +177,23 @@ Sanitized first 500 chars:
 ```
 
 Manual ToS / permission review: **PENDING**
+
+## HiringCafe publication, 5 December 2026
+
+The site owner reported written permission to republish HiringCafe listings.
+The documented ChatGPT search and individual lookup returned public cards
+locally. [Hosted M0 lookup](https://github.com/kimtour/techjobs-africa/actions/runs/47515969269)
+confirmed HiringCafe's listing ID, public URL and source date using its official
+service. No job description enters the import or the stored export.
+
+The search returns up to 25 candidates. Review title, location, workplace, date
+and source link. Submit the compact list to `ingest-and-build.yml` with `source=hiringcafe`
+and `hiringcafe_jobs` through `gh workflow run --json`. The workflow field
+is a string containing a JSON array of records with `id`, `title`, `company`,
+`location`, `workplaceType`, `datePosted` and `applyUrl`.
+The 21-day window uses the source date. Missing jobs from this bounded search do
+not count as closures.
+
+The site links to each original HiringCafe listing and credits HiringCafe in
+the feed. New imports are manual pending a dedicated feed or documented
+scheduled integration.

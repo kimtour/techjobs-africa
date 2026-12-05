@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
+import { listingExpiresAt } from '../src/lib/retired-sources.js';
 
 const document = new JSDOM(readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')).window.document;
 const hiringCafe = new URL(document.querySelector('#hiringcafe-search').href);
@@ -17,7 +18,7 @@ const payload = JSON.parse(readFileSync(new URL('../src/data/jobs.json', import.
 const retired = source => ['bebee', 'ashby', 'verified_ats'].includes(source) || source.startsWith('employer_');
 const expected = payload.jobs.filter(job => job.status === 'ACTIVE'
   && job.eligibility_level !== 'RESTRICTED'
-  && !(job.job_id.startsWith('himalayas:') && job.deadline_at && Date.parse(job.deadline_at) <= Date.now())
+  && !(Date.parse(listingExpiresAt(job)) <= Date.now())
   && !retired(job.job_id.split(':')[0])
   && job.sources.some(source => !retired(source)));
 const allCards = [...document.querySelectorAll('[data-source="all"] [data-job-id]')];
@@ -49,13 +50,14 @@ for (const job of expectedHimalayas) {
     }
   }
 }
-for (const [source, name, home] of [['jobicy', 'Jobicy', 'https://jobicy.com/'], ['remoteok', 'Remote OK', 'https://remoteok.com/']]) {
+for (const [source, name, home] of [['jobicy', 'Jobicy', 'https://jobicy.com/'], ['remoteok', 'Remote OK', 'https://remoteok.com/'], ['hiringcafe', 'HiringCafe', 'https://hiringcafe.com/']]) {
   const panel = document.querySelector(`[data-source="${source}"]`);
   assert(panel, `${name} retains its panel when empty`);
   assert.equal(panel.querySelector('.source-provider a')?.href, home);
   assert.deepEqual([...panel.querySelectorAll('[data-job-id]')].map(c => c.dataset.jobId).sort(),
     expected.filter(j => j.sources.includes(source)).map(j => j.job_id).sort());
   for (const job of expected.filter(j => j.sources.includes(source))) {
+    if (source === "hiringcafe") assert.match(job.preferred_apply_url, /^https:\/\/hiringcafe\.com\/job\//);
     for (const card of copies.get(job.job_id) ?? []) {
       const link = card.querySelector('.job-title');
       assert.equal(link?.getAttribute('href'), job.preferred_apply_url);

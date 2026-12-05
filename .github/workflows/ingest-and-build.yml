@@ -14,6 +14,11 @@ on:
         required: false
         default: false
         type: boolean
+      hiringcafe_jobs:
+        description: Reviewed HiringCafe listing metadata as JSON (manual HiringCafe imports)
+        required: false
+        default: ''
+        type: string
       scheduler_slot:
         description: Cloudflare scheduler slot (leave empty for a manual fetch)
         required: false
@@ -83,6 +88,7 @@ jobs:
         env:
           JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
           FETCH_SOURCE: ${{ inputs.source || 'all' }}
+          HIRINGCAFE_JOBS: ${{ inputs.hiringcafe_jobs }}
           REFRESH_JSEARCH: ${{ inputs.refresh_jsearch || 'false' }}
         run: |
           REFRESH_ARGS=()

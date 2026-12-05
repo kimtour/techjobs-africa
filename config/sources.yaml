@@ -380,3 +380,26 @@ sources:
       tos_checked: true
       permission: documented_api_aggregator_reuse
       notes: "M0 verified 23 November 2026; see docs/jobicy-remoteok-discovery.md. Visible text credit and original followed listing links required. No descriptions persisted. Explicit worldwide/Africa/Kenya eligibility and independent technical classification. Recent windows do not permit absence expiry."
+
+  - id: hiringcafe
+    name: HiringCafe
+    enabled: true
+    manual_only: true
+    supports_absence_expiry: false
+    discovery_url: "https://hiringcafe.com/documentation/hiringcafe-chatgpt-app"
+    method: reviewed_public_listing_import
+    production_method: reviewed_public_listing_import
+    interval_hours: 24
+    timezone: Africa/Nairobi
+    crawl:
+      max_pages: 1
+      max_requests_per_run: 1
+      request_delay_ms: 1000
+      timeout_seconds: 25
+      retry_delays_seconds: []
+      complete_when: reviewed_batch_processed
+    legal:
+      robots_checked: false
+      tos_checked: true
+      permission: republication_permission_reported_by_site_owner
+      notes: "Site owner reported written permission to republish HiringCafe listings on 5 December 2026. Import reviewed metadata from HiringCafe's official ChatGPT lookup and link back to each listing. No unattended calls. The public lookup was probed locally and in hosted M0 run 47515969269."

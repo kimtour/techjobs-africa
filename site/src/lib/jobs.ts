@@ -47,6 +47,7 @@ export const sourceOrder = [
   "himalayas",
   "jobicy",
   "remoteok",
+  "hiringcafe",
 ];
 
 export const combinedSources = ["careerjet", "jsearch", "expertini", "camunda", "blacksmith", "sdg"];
@@ -57,6 +58,7 @@ export const sourceName = (sourceId: string) =>
     himalayas: "Himalayas",
     jobicy: "Jobicy",
     remoteok: "Remote OK",
+    hiringcafe: "HiringCafe",
     brightermonday: "BrighterMonday",
     corporate_staffing: "Corporate Staffing",
     elevolt: "Elevolt",

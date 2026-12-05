@@ -22,6 +22,8 @@ from ingest.adapters.employer_boards import AshbyEmployerAdapter, SocialDiscover
 from ingest.adapters.expertini import ExpertiniSitemapAdapter
 from ingest.adapters.fuzu import FuzuAdapter
 from ingest.adapters.himalayas import HimalayasAdapter
+from ingest.adapters.hiringcafe import FRESHNESS as HIRINGCAFE_FRESHNESS
+from ingest.adapters.hiringcafe import HiringCafeAdapter
 from ingest.adapters.jobicy import JobicyAdapter
 from ingest.adapters.jsearch import GoogleJobsJSearchAdapter, queries_for_day
 from ingest.adapters.myjobmag import MyJobMagAdapter
@@ -46,6 +48,7 @@ AdapterFactory = Callable[[], object]
 ADAPTERS: Mapping[str, AdapterFactory] = {
     "jsearch": GoogleJobsJSearchAdapter,
     "himalayas": HimalayasAdapter,
+    "hiringcafe": HiringCafeAdapter,
     "jobicy": JobicyAdapter,
     "remoteok": RemoteOKAdapter,
     "expertini": ExpertiniSitemapAdapter,
@@ -144,6 +147,8 @@ def run_ingestion(
         item["id"]: item for item in yaml.safe_load(CONFIG_PATH.read_text())["sources"]
     }
     gates = yaml.safe_load(Path("config/quality_gates.yaml").read_text())["quality_gates"]
+    if source_ids is None:
+        selected_ids = [s for s in selected_ids if not source_config[s].get("manual_only")]
     # Retirement is explicit, separate from health-aware vacancy expiry.
     previous_jobs = [
         CanonicalJob.model_validate(retained)
@@ -341,7 +346,7 @@ def run_ingestion(
                 # Remote APIs and JSearch return discovery windows; accepted jobs
                 # accumulate across queries/days. A smaller valid sample is not
                 # evidence of an incomplete inventory. Absence expiry stays off.
-                if source_id in {"jsearch", "himalayas", "jobicy", "remoteok"}:
+                if source_id in {"jsearch", "himalayas", "jobicy", "remoteok", "hiringcafe"}:
                     raw_drop = tech_drop = False
                 verified_empty = (
                     source_config[source_id].get("allow_verified_empty", False)
@@ -516,7 +521,14 @@ def run_ingestion(
         )
     jobs = [
         job.model_copy(update={"status": JobStatus.EXPIRED})
-        if job.job_id.startswith("himalayas:") and job.deadline_at and job.deadline_at <= started
+        if (
+            (job.job_id.startswith("himalayas:") and job.deadline_at and job.deadline_at <= started)
+            or (
+                job.job_id.startswith("hiringcafe:")
+                and job.published_at
+                and job.published_at + HIRINGCAFE_FRESHNESS <= started
+            )
+        )
         else job
         for job in jobs_by_id.values()
     ]
