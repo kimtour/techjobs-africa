@@ -58,8 +58,11 @@ jobs:
                       if key.startswith("StartupResult:"):
                           print("STARTUP", key, value['name'], value['highlightedJobListings'][:2])
                           break
-                  for key, value in [(k,v) for k,v in graph.items() if k.startswith("JobListingSearchResult:")][:10]:
-                      print("JOB", key, {k: value.get(k) for k in ['id','title','slug','remote','remoteConfig','locationNames','acceptedRemoteLocationNames','liveStartAt','jobType']})
+                  for key, value in [(k,v) for k,v in graph.items() if k.startswith("JobListingSearchResult:")]:
+                      print("JOB", key, {k: value.get(k) for k in ['id','title','remote','remoteConfig','locationNames','acceptedRemoteLocationNames','primaryRoleTitle']})
+                  for link in ['/jobs/4657080-', '/jobs/5183882-']:
+                      offset = html.find('href="' + link)
+                      print("MARKUP", re.sub(r'\s+', ' ', html[offset:offset+2500])[:2500])
               print('pagination', list(dict.fromkeys(re.findall(r'href="([^"]*(?:page=|/location/africa)[^"]*)"',html)))[:20])
               assert parser.links and 'Security Check | Wellfound' not in html
           PYRUN
