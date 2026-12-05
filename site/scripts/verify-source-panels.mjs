@@ -7,12 +7,10 @@ const document = new JSDOM(readFileSync(new URL('../dist/index.html', import.met
 const hiringCafe = new URL(document.querySelector('#hiringcafe-search').href);
 assert.equal(hiringCafe.origin + hiringCafe.pathname, 'https://hiringcafe.com/classic');
 const search = JSON.parse(hiringCafe.searchParams.get('searchState'));
-assert.equal(search.dateFetchedPastNDays, 21);
-assert.deepEqual(search.locations.map(location => location.formatted_address), ['Nairobi County, Kenya', 'Kenya']);
-assert.deepEqual(search.locations[0].workplace_types, []);
-assert.deepEqual(search.locations[0].options.flexible_regions, [
-  'anywhere_in_country', 'anywhere_in_continent', 'anywhere_in_world',
-]);
+assert.equal(search.dateFetchedPastNDays, undefined);
+assert.equal(search.searchQuery, undefined);
+assert.deepEqual(search.locations.map(location => location.formatted_address), ['Kenya', 'Africa']);
+assert.deepEqual(search.locations[0].workplace_types, ['Onsite', 'Hybrid', 'Remote']);
 assert.deepEqual(search.locations[1].workplace_types, ['Remote']);
 const payload = JSON.parse(readFileSync(new URL('../src/data/jobs.json', import.meta.url), 'utf8'));
 const retired = source => ['bebee', 'ashby', 'verified_ats'].includes(source) || source.startsWith('employer_');

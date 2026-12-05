@@ -6,10 +6,7 @@ const isRetiredSource = source => ['bebee', 'ashby', 'verified_ats'].includes(so
 /** @param {import('./jobs').Job} job */
 export function listingExpiresAt(job) {
   if (job.job_id.startsWith('himalayas:')) return job.deadline_at;
-  if (job.job_id.startsWith('hiringcafe:') && job.published_at) {
-    const date = Date.parse(job.published_at);
-    if (Number.isFinite(date)) return new Date(date + 21 * 86400000).toISOString();
-  }
+
 }
 
 /** @param {import('./jobs').Job} job */
