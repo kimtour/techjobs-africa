@@ -13,47 +13,13 @@ from urllib.parse import urljoin, urlparse
 import httpx
 
 from ingest.classify.evidence import enrich_listing_jobs
+from ingest.classify.tech import has_nontech_board_title
 from ingest.models import RawJob
 
 SOURCE_ID = "brightermonday"
 LISTING_URL = "https://www.brightermonday.co.ke/jobs"
 _ENGINEERING_TECHNOLOGY_PATH = "/jobs/engineering-technology"
 _ALLOWED_PATHS = frozenset({"/jobs", _ENGINEERING_TECHNOLOGY_PATH, "/jobs/software-data"})
-_NON_SOFTWARE_ENGINEERING_TITLES = (
-    "mechanical engineer",
-    "mechanical engineering",
-    "civil engineer",
-    "civil engineering",
-    "electrical engineer",
-    "electrical engineering",
-    "chemical engineer",
-    "chemical engineering",
-    "industrial engineer",
-    "industrial engineering",
-    "structural engineer",
-    "structural engineering",
-)
-
-
-_NONTECH_PROJECT = re.compile(
-    r"\b(?:conference|reforestation|energy transmission|physical security)\b", re.I
-)
-_TECH_PROJECT = re.compile(
-    r"\b(?:technical|technology|digital|software|data|IT|ICT|cloud|ERP|"
-    r"network|telecom(?:munications)?|systems?|cybersecurity|infrastructure technology)\b",
-    re.I,
-)
-
-
-def has_nontech_board_title(title: str, *, category: str | None = None) -> bool:
-    """Guard against unrelated project and engineering titles on the all-jobs board."""
-    if _is_non_software_engineering_title(title):
-        return True
-    return (
-        category == "Technical Product"
-        and bool(re.search(r"\bproject manager\b", title, re.I))
-        and (bool(_NONTECH_PROJECT.search(title)) or not _TECH_PROJECT.search(title))
-    )
 
 
 def _external_id(url: str) -> str:
@@ -165,9 +131,9 @@ class _ListingPageParser(HTMLParser):
         link = self._card.get("url")
         if not isinstance(title, str) or not isinstance(link, str):
             return
-        if urlparse(
-            self.page_url
-        ).path == _ENGINEERING_TECHNOLOGY_PATH and _is_non_software_engineering_title(title):
+        if urlparse(self.page_url).path == _ENGINEERING_TECHNOLOGY_PATH and has_nontech_board_title(
+            title
+        ):
             return
         badges = self._card.get("badges", [])
         location = badges[0] if isinstance(badges, list) and badges else None
@@ -185,11 +151,6 @@ class _ListingPageParser(HTMLParser):
                 published_date=published_date,
             )
         )
-
-
-def _is_non_software_engineering_title(title: str) -> bool:
-    normalized = " ".join(title.lower().split())
-    return any(term in normalized for term in _NON_SOFTWARE_ENGINEERING_TITLES)
 
 
 def _relative_listing_day(value: object, today: date | None = None) -> date | None:

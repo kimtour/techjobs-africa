@@ -82,26 +82,28 @@ sources:
   - id: myjobmag
     name: MyJobMag Kenya
     enabled: true
-    discovery_url: "https://www.myjobmag.co.ke/jobs-by-field/information-technology"
+    bounded_discovery: true
+    supports_absence_expiry: false
+    discovery_url: "https://www.myjobmag.co.ke/"
     method: public_html_pagination
     production_method: public_html_pagination
     feed_url: "https://www.myjobmag.co.ke/jobsxml_by_categories.xml"
     interval_hours: 2
     timezone: Africa/Nairobi
     crawl:
-      max_pages: 40
-      max_requests_per_run: 60
+      max_pages: 20
+      max_requests_per_run: 35
       request_delay_ms: 1500
       timeout_seconds: 15
       retry_delays_seconds: [5, 20]
-      complete_when: unknown
+      complete_when: page_window_age_cutoff_or_pagination_end
     closed_markers: []
     ttl_days: 30
     legal:
       robots_checked: true
       tos_checked: true
       permission: approved_by_source_owner
-      notes: "Use the public IT category pagination for minimal, attributed link-out aggregation. Capture the most recent 30 days only; do not persist descriptions. The XML feed remains a fallback only."
+      notes: "Follow the public homepage's latest-job pagination for minimal, attributed link-out aggregation. Hosted discovery run 47870130741 verified access. Use TechKazi's shared technical classification. Capture the most recent 30 days only; do not persist descriptions. The XML feed remains a fallback only."
 
   - id: corporate_staffing
     name: Corporate Staffing Kenya

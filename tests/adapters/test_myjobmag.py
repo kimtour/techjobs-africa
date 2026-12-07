@@ -60,13 +60,10 @@ def _listing(
 
 def test_listing_page_keeps_only_minimal_card_metadata_and_page_links() -> None:
     html = _listing("Platform Engineer", "platform-engineer", "Example Co", "Nairobi") + (
-        '<ul class="setPaginate"><li><a '
-        'href="/jobs-by-field/information-technology/2">2</a></li></ul>'
+        '<link rel="next" href="/page/2">'
     )
 
-    jobs, links = parse_myjobmag_listing_page(
-        html, "https://www.myjobmag.co.ke/jobs-by-field/information-technology"
-    )
+    jobs, links = parse_myjobmag_listing_page(html, "https://www.myjobmag.co.ke/")
 
     assert len(jobs) == 1
     assert jobs[0].external_id == "/job/platform-engineer"
@@ -75,7 +72,7 @@ def test_listing_page_keeps_only_minimal_card_metadata_and_page_links() -> None:
     assert jobs[0].published_at is None  # Source category cards do not publish a time.
     assert jobs[0].published_date is not None
     assert "description" not in jobs[0].model_dump()
-    assert links == {"https://www.myjobmag.co.ke/jobs-by-field/information-technology/2"}
+    assert links == "https://www.myjobmag.co.ke/page/2"
 
 
 def test_recovers_company_from_explicit_title_when_the_card_omits_it() -> None:
@@ -83,7 +80,7 @@ def test_recovers_company_from_explicit_title_when_the_card_omits_it() -> None:
 
     jobs, _ = parse_myjobmag_listing_page(
         _listing(title, "full-stack-developer-19", "", "Nairobi"),
-        "https://www.myjobmag.co.ke/jobs-by-field/information-technology",
+        "https://www.myjobmag.co.ke/",
     )
 
     assert _company_from_title(title) == "Brookfox Technologies Ltd"
@@ -91,11 +88,11 @@ def test_recovers_company_from_explicit_title_when_the_card_omits_it() -> None:
 
 
 def test_fetch_follows_discovered_pagination_without_guessing_urls() -> None:
-    root = "https://www.myjobmag.co.ke/jobs-by-field/information-technology"
-    page_two = f"{root}/2"
+    root = LISTING_URL
+    page_two = f"{root}page/2"
     pages = {
         root: _listing("First role", "first-role", "First Co", "Nairobi")
-        + '<a href="/jobs-by-field/information-technology/2">2</a>',
+        + '<link rel="next" href="/page/2">',
         page_two: _listing("Second role", "second-role", "Second Co", "Mombasa"),
     }
 
@@ -110,15 +107,15 @@ def test_fetch_follows_discovered_pagination_without_guessing_urls() -> None:
 
 
 def test_fetch_keeps_last_thirty_days_and_stops_after_an_older_page() -> None:
-    root = "https://www.myjobmag.co.ke/jobs-by-field/information-technology"
-    page_two = f"{root}/2"
-    page_three = f"{root}/3"
+    root = LISTING_URL
+    page_two = f"{root}page/2"
+    page_three = f"{root}page/3"
     client = _PaginatedClient(
         {
             root: _listing("Recent role", "recent", "Example", "Nairobi")
-            + '<a href="/jobs-by-field/information-technology/2">2</a>',
+            + '<link rel="next" href="/page/2">',
             page_two: _listing("Old role", "old", "Example", "Nairobi", posted_date="20 August")
-            + '<a href="/jobs-by-field/information-technology/3">3</a>',
+            + '<link rel="next" href="/page/3">',
             page_three: _listing("Must not fetch", "never", "Example", "Nairobi"),
         }
     )
@@ -234,3 +231,26 @@ def test_fetch_collects_scoped_detail_evidence_without_fetching_every_job():
     assert client.calls == [LISTING_URL, detail_url]
     assert jobs[0].technical_context == "network_service_delivery"
     assert jobs[1].technical_context is None
+
+
+def test_homepage_publication_keeps_technical_roles_only():
+    from ingest.main import build_jobs
+
+    client = _PaginatedClient(
+        {
+            LISTING_URL: "".join(
+                _listing(title, slug, "Example Co", "Nairobi")
+                for title, slug in [
+                    ("Data Engineer", "data-engineer"),
+                    ("Finance Manager", "finance-manager"),
+                    ("Conference Project Manager", "conference-manager"),
+                    ("Technical Project Manager — ICT Projects", "technical-project-manager"),
+                ]
+            )
+        }
+    )
+    jobs = MyJobMagAdapter(client=client, today=date(2026, 9, 28)).fetch()
+    assert [job.title for job in build_jobs(jobs)] == [
+        "Data Engineer",
+        "Technical Project Manager — ICT Projects",
+    ]

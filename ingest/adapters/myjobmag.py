@@ -1,4 +1,4 @@
-"""Adapter for MyJobMag Kenya's approved, attributed IT listing pages."""
+"""Adapter for MyJobMag Kenya's public homepage and latest-job pages."""
 
 from __future__ import annotations
 
@@ -11,16 +11,20 @@ from html.parser import HTMLParser
 from time import sleep
 from urllib.parse import parse_qs, urljoin, urlparse
 from xml.etree import ElementTree
+from zoneinfo import ZoneInfo
 
 import httpx
 
-from ingest.classify.tech import listing_technical_context, needs_detail_technical_context
+from ingest.classify.evidence import enrich_listing_jobs
+from ingest.classify.tech import listing_technical_context
 from ingest.models import RawJob
 
 SOURCE_ID = "myjobmag"
 DEFAULT_FEED_URL = "https://www.myjobmag.co.ke/jobsxml_by_categories.xml"
-LISTING_URL = "https://www.myjobmag.co.ke/jobs-by-field/information-technology"
-_ALLOWED_LISTING_PATH = "/jobs-by-field/information-technology"
+LISTING_URL = "https://www.myjobmag.co.ke/"
+HOST = "www.myjobmag.co.ke"
+PAGE_PATH = re.compile(r"/page/[1-9]\d*/?")
+KENYA_TIMEZONE = ZoneInfo("Africa/Nairobi")
 
 
 class _DetailEvidenceParser(HTMLParser):
@@ -85,7 +89,7 @@ def _company_from_title(title: str) -> str | None:
 
 
 def parse_myjobmag_feed(content: bytes) -> list[RawJob]:
-    """Parse minimal XML fields; production uses the complete category pages."""
+    """Parse minimal XML fields; production uses the public listing pages."""
 
     root = ElementTree.fromstring(content)
     items: Sequence[ElementTree.Element] = root.findall(".//item")
@@ -119,8 +123,7 @@ class _ListingPageParser(HTMLParser):
         self.page_url = page_url
         self.today = today
         self.jobs: list[RawJob] = []
-        self.jobs_with_days: list[tuple[RawJob, date | None]] = []
-        self.page_links: set[str] = set()
+        self.next_page: str | None = None
         self._card: dict[str, str] | None = None
         self._card_li_depth = 0
         self._in_heading = False
@@ -130,6 +133,18 @@ class _ListingPageParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {key: value or "" for key, value in attrs}
+        if tag in {"link", "a"} and "next" in attributes.get("rel", "").split():
+            href = attributes.get("href")
+            if href:
+                candidate = urljoin(self.page_url, href)
+                parsed = urlparse(candidate)
+                if (
+                    parsed.scheme == "https"
+                    and parsed.netloc == HOST
+                    and PAGE_PATH.fullmatch(parsed.path)
+                    and not (parsed.query or parsed.fragment)
+                ):
+                    self.next_page = candidate
         if (
             tag == "li"
             and "job-list-li" in attributes.get("class", "").split()
@@ -156,19 +171,6 @@ class _ListingPageParser(HTMLParser):
             self._card["url"] = urljoin(self.page_url, href)
         if self._card is not None and href and "/jobs-location/" in href:
             self._in_location_link = True
-        if not href:
-            return
-        candidate = urljoin(self.page_url, href)
-        parsed = urlparse(candidate)
-        if (
-            parsed.scheme == "https"
-            and parsed.netloc == "www.myjobmag.co.ke"
-            and (
-                parsed.path == _ALLOWED_LISTING_PATH
-                or parsed.path.startswith(_ALLOWED_LISTING_PATH + "/")
-            )
-        ):
-            self.page_links.add(candidate)
 
     def handle_endtag(self, tag: str) -> None:
         if self._card is not None and tag == "h2":
@@ -215,11 +217,9 @@ class _ListingPageParser(HTMLParser):
             location=self._card.get("location") or None,
             source_url=link,
             apply_url=link,
+            published_date=_listing_day(self._card.get("date"), self.today),
         )
-        listing_day = _listing_day(self._card.get("date"), self.today)
-        job_with_day = job.model_copy(update={"published_date": listing_day})
-        self.jobs.append(job_with_day)
-        self.jobs_with_days.append((job_with_day, listing_day))
+        self.jobs.append(job)
 
 
 def _listing_day(value: str | None, today: date | None = None) -> date | None:
@@ -227,7 +227,7 @@ def _listing_day(value: str | None, today: date | None = None) -> date | None:
 
     if not value:
         return None
-    reference_day = today or date.today()
+    reference_day = today or datetime.now(KENYA_TIMEZONE).date()
     normalized = " ".join(value.split())
     # Multi-location cards append "and N other locations" within #job-date.
     # Extract only the leading day/month instead of losing the entire date.
@@ -244,13 +244,13 @@ def _listing_day(value: str | None, today: date | None = None) -> date | None:
     return None
 
 
-def parse_myjobmag_listing_page(content: str, page_url: str) -> tuple[list[RawJob], set[str]]:
-    """Parse a category page without retaining job descriptions or excerpts."""
+def parse_myjobmag_listing_page(content: str, page_url: str) -> tuple[list[RawJob], str | None]:
+    """Parse a public listing page without retaining job descriptions or excerpts."""
 
     parser = _ListingPageParser(page_url)
     parser.feed(content)
     parser.close()
-    return parser.jobs, parser.page_links
+    return parser.jobs, parser.next_page
 
 
 class MyJobMagAdapter:
@@ -260,7 +260,7 @@ class MyJobMagAdapter:
         self,
         client: httpx.Client | None = None,
         listing_url: str = LISTING_URL,
-        max_pages: int | None = None,
+        max_pages: int = 20,
         request_delay_seconds: float = 1.5,
         lookback_days: int = 30,
         today: date | None = None,
@@ -275,47 +275,38 @@ class MyJobMagAdapter:
         self.today = today
 
     def fetch(self) -> list[RawJob]:
-        """Follow only pagination links published by the IT category pages."""
-
+        """Read a bounded window of latest listings using public next-page links."""
         self.crawl_complete = False
-        pending = [self.listing_url]
+        page_url: str | None = self.listing_url
         visited: set[str] = set()
         jobs_by_id: dict[str, RawJob] = {}
-        cutoff = (self.today or date.today()) - timedelta(days=self.lookback_days)
-        while pending and (self.max_pages is None or len(visited) < self.max_pages):
-            page_url = pending.pop(0)
+        today = self.today or datetime.now(KENYA_TIMEZONE).date()
+        cutoff = today - timedelta(days=self.lookback_days)
+        while page_url and len(visited) < self.max_pages:
             if page_url in visited:
-                continue
+                raise ValueError("Repeated MyJobMag pagination link.")
             if visited:
                 sleep(self.request_delay_seconds)
             response = self._client.get(page_url, timeout=15.0)
             response.raise_for_status()
-            parser = _ListingPageParser(page_url, self.today)
+            parser = _ListingPageParser(page_url, today)
             parser.feed(response.text)
             parser.close()
+            if not parser.jobs:
+                raise ValueError("MyJobMag listing cards are missing.")
             visited.add(page_url)
-            dated_jobs = parser.jobs_with_days
-            for job, listing_day in dated_jobs:
-                if listing_day is not None and listing_day < cutoff:
-                    continue
-                jobs_by_id[job.external_id or str(job.source_url)] = job
-            page_days = [listing_day for _, listing_day in dated_jobs if listing_day is not None]
-            if page_days and max(page_days) < cutoff:
-                self.crawl_complete = True
+            for job in parser.jobs:
+                if job.published_date is None or job.published_date >= cutoff:
+                    jobs_by_id[job.external_id or str(job.source_url)] = job
+            if all(job.published_date and job.published_date < cutoff for job in parser.jobs):
                 break
-            pending.extend(sorted(parser.page_links - visited - set(pending)))
-        self.crawl_complete = self.crawl_complete or not pending
-        # Only scoped ambiguous titles need their own detail evidence. The
-        # observer still enforces the shared request budget, delays and blocks.
-        for identity, job in list(jobs_by_id.items()):
-            if not needs_detail_technical_context(job.title):
-                continue
-            parsed = urlparse(str(job.source_url))
-            if parsed.netloc != "www.myjobmag.co.ke" or not parsed.path.startswith("/job/"):
-                continue
-            response = self._client.get(str(job.source_url), timeout=15.0)
-            response.raise_for_status()
-            jobs_by_id[identity] = job.model_copy(
-                update={"technical_context": detail_technical_context(job.title, response.text)}
-            )
-        return list(jobs_by_id.values())
+            page_url = parser.next_page
+
+        jobs = enrich_listing_jobs(
+            list(jobs_by_id.values()),
+            self._client,
+            allowed_hosts={HOST},
+            detail_parser=lambda title, html, _url: detail_technical_context(title, html),
+        )
+        self.crawl_complete = True
+        return jobs

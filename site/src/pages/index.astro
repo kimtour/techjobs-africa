@@ -76,6 +76,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                 <div class="source-heading">
                   <div>
                     <h3 id={`source-${group.sourceId}`}>{feedName(group.sourceId)}</h3>
+                    {group.sourceId === "myjobmag" && <p class="source-provider"><a href="https://www.myjobmag.co.ke/" rel="noreferrer" target="_blank">Source: MyJobMag</a></p>}
                     {group.sourceId === "elevolt" && <p class="source-provider"><a href="https://jobs.elevolt.co.ke/jobs" rel="noreferrer" target="_blank">Source: Elevolt</a></p>}
                     {group.sourceId === "openedcareer" && <p class="source-provider"><a href="https://openedcareer.com/jobs" rel="noreferrer" target="_blank">Source: OpenedCareer</a></p>}
                     {group.sourceId === "brightermonday" && <p class="source-provider"><a href="https://www.brightermonday.co.ke/jobs" rel="noreferrer" target="_blank">Source: BrighterMonday</a></p>}

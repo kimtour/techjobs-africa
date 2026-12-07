@@ -221,3 +221,13 @@ can represent "Everywhere". Regional labels or title restrictions take
 precedence over that fallback. EMEA and Wellfound's Emeabiam label are shown
 with country eligibility to verify. A security
 challenge or failed scan leaves previously accepted listings intact.
+
+## MyJobMag homepage refresh, 7 December 2026
+
+The [homepage probe](https://github.com/kimtour/techjobs-africa/actions/runs/47870130741)
+confirmed HTTP 200, server-rendered job cards and an allowed robots path on the
+hosted runner. The homepage exposes public next-page links under `/page/`.
+The previous IT category crawl returned recent jobs, but its accepted-history
+count check prevented new results from reaching the site. The homepage crawl
+uses a bounded 20-page, 30-day discovery window. Accepted jobs outside the
+scan are kept. Apply TechKazi's technical category checks before publishing.

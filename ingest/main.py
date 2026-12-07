@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlparse
 
 import yaml
 
-from ingest.adapters.brightermonday import BrighterMondayAdapter, has_nontech_board_title
+from ingest.adapters.brightermonday import BrighterMondayAdapter
 from ingest.adapters.corporate_staffing import CorporateStaffingAdapter
 from ingest.adapters.elevolt import ElevoltAdapter
 from ingest.adapters.employer_boards import AshbyEmployerAdapter, SocialDiscoveryAdapter
@@ -31,6 +31,7 @@ from ingest.audit import public_hash, read_json, record_run, run_identity
 from ingest.classify.tech import (
     classification_title,
     has_non_technical_exclusion,
+    has_nontech_board_title,
     mixed_technology_roles,
 )
 from ingest.dedupe.exact import canonicalize_apply_url, deduplicate_exact
@@ -113,7 +114,7 @@ def build_jobs(
             reject(raw, "non_technical_function")
             continue
         job = canonicalize_raw_job(raw)
-        if raw.source_id == "brightermonday" and has_nontech_board_title(
+        if raw.source_id in {"brightermonday", "myjobmag"} and has_nontech_board_title(
             classification_title(raw.title, raw.company), category=job.category
         ):
             reject(raw, "non_technical_function")
@@ -157,7 +158,7 @@ def run_ingestion(
         and retained["job_id"] not in OUT_OF_SCOPE_JOB_IDS
         and (not retained["job_id"].startswith("hiringcafe:") or retained.get("category"))
         and not (
-            retained["job_id"].startswith("brightermonday:")
+            retained["job_id"].startswith(("brightermonday:", "myjobmag:"))
             and has_nontech_board_title(
                 classification_title(
                     retained["title"],

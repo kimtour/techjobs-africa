@@ -48,6 +48,7 @@ async function verify() {
   }
   for (const [source, url] of [
     ['wellfound', 'https://wellfound.com/location/africa'],
+    ['myjobmag', 'https://www.myjobmag.co.ke/'],
     ['elevolt', 'https://jobs.elevolt.co.ke/jobs'],
     ['openedcareer', 'https://openedcareer.com/jobs'],
     ['brightermonday', 'https://www.brightermonday.co.ke/jobs'],
