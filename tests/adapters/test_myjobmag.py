@@ -243,6 +243,8 @@ def test_homepage_publication_keeps_technical_roles_only():
                 for title, slug in [
                     ("Data Engineer", "data-engineer"),
                     ("Finance Manager", "finance-manager"),
+                    ("Industrial Attachment Opportunities", "industrial-attachment"),
+                    ("ICT Attachment", "ict-attachment"),
                     ("Conference Project Manager", "conference-manager"),
                     ("Technical Project Manager — ICT Projects", "technical-project-manager"),
                 ]
@@ -252,5 +254,6 @@ def test_homepage_publication_keeps_technical_roles_only():
     jobs = MyJobMagAdapter(client=client, today=date(2026, 9, 28)).fetch()
     assert [job.title for job in build_jobs(jobs)] == [
         "Data Engineer",
+        "ICT Attachment",
         "Technical Project Manager — ICT Projects",
     ]

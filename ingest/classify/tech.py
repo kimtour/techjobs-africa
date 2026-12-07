@@ -42,6 +42,13 @@ def has_nontech_board_title(title: str, *, category: str | None = None) -> bool:
     """Guard against unrelated project and engineering titles on broad job boards."""
     if _is_non_software_engineering_title(title):
         return True
+    if category == "Internship / Graduate Technology" and re.search(r"\battachment\b", title, re.I):
+        return not re.search(
+            r"\b(?:ICT|IT|information technology|information systems|computer science|"
+            r"software|data|cybersecurity|telecommunications?)\b",
+            title,
+            re.I,
+        )
     return (
         category == "Technical Product"
         and bool(re.search(r"\bproject manager\b", title, re.I))
