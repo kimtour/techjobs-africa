@@ -20,6 +20,7 @@ from pilot.public_feeds import (
     job_schema,
     public_board,
     structured_candidate,
+    workable_board,
 )
 from pilot.schema import timestamp
 from pilot.search_hosts import PROVIDERS, SEARCH_SITES, build_queries
@@ -248,7 +249,9 @@ def verify(hits, baseline, client, workable_rows, now, seeds=None, *, accepted_r
             rows = dict(workable_rows or {})
             if board and (any(key not in rows for key in keys) or not keys):
                 try:
-                    _, postings = public_board(client, ats, board)
+                    _, postings = workable_board(
+                        client, board, shortcodes=None if not keys else {key[2] for key in keys}
+                    )
                 except (httpx.HTTPError, KeyError, ValueError, TypeError, SyntaxError):
                     counts["board_fetch_failed"] += len(keys)
                 else:

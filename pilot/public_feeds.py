@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from urllib.parse import quote, urlsplit
 from urllib.robotparser import RobotFileParser
 
+import httpx
 from lxml import etree, html
 
 from pilot.ats_direct import candidate, nations
@@ -278,7 +279,7 @@ def structured_candidate(client, ats, identity, url, now):
     )
 
 
-def workable_board(client, board):
+def workable_board(client, board, *, shortcodes=None):
     """Read published jobs via Workable's public employer widget and job details."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", board):
         raise ValueError("Invalid Workable employer")
@@ -290,7 +291,7 @@ def workable_board(client, board):
     grouped = {}
     for entry in entries:
         code = entry["shortcode"]
-        if re.fullmatch(r"[A-F0-9]{10}", code):
+        if re.fullmatch(r"[A-F0-9]{10}", code) and (shortcodes is None or code in shortcodes):
             grouped.setdefault(code, []).append(entry)
     rows = []
     for code, variants in grouped.items():
@@ -299,7 +300,12 @@ def workable_board(client, board):
             continue
         if not any(j.get("telecommuting") or nations(j.get("country") or "") for j in variants):
             continue
-        response = checked_get(client, f"{host}/api/v2/accounts/{board}/jobs/{code}")
+        try:
+            response = checked_get(client, f"{host}/api/v2/accounts/{board}/jobs/{code}")
+        except httpx.HTTPStatusError as exc:
+            if shortcodes is not None and exc.response.status_code in {404, 410}:
+                continue
+            raise
         detail = response.json()
         if (
             detail.get("shortcode") != code

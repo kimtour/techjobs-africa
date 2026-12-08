@@ -17,6 +17,9 @@ def collect_search(state_dir, baseline, client, now=None):
     """Reuse verified records during cooldown and retry Workable leads when available."""
     now = now or datetime.now(UTC)
     token = os.environ.get("SERPAPI_API_KEY", "").strip()
+    leads = os.environ.get("ATS_DIRECT_LEADS", "").split()
+    if len(leads) > 50 or any(posting_key(url) is None for url in leads):
+        raise ValueError("Supply up to 50 supported ATS posting URLs")
     path = state_dir / "ats-direct-search.json"
     state = json.loads(path.read_text()) if path.exists() else {}
     valid_after = now - SEARCH_INTERVAL
@@ -34,7 +37,7 @@ def collect_search(state_dir, baseline, client, now=None):
         snapshot = json.loads((state_dir / "ats-direct" / f"{digest}.json").read_text())[
             "attempt_at"
         ]
-    if token and attempt_due:
+    if token and attempt_due and not leads:
         # Persist the retry gate before sending queries. Account limits also apply
         # if this workflow is interrupted before candidate state can be persisted.
         state["next_attempt"] = (now + timedelta(days=1)).timestamp()
@@ -74,7 +77,7 @@ def collect_search(state_dir, baseline, client, now=None):
                 "ATS Direct search could not complete. Recent verified results retained.",
                 flush=True,
             )
-    elif workable_rows is not None and snapshot != state.get("workable_snapshot"):
+    elif not leads and workable_rows is not None and snapshot != state.get("workable_snapshot"):
         accepted = []
         verify(
             state.get("workable_hits", []),
@@ -92,7 +95,20 @@ def collect_search(state_dir, baseline, client, now=None):
                 "verified_at": now.isoformat(),
             }
         state["workable_snapshot"] = snapshot
+    if leads:
+        accepted = []
+        report = verify(leads, baseline, client, workable_rows, now, accepted_rows=accepted)
+        for row in accepted:
+            old = rows.get(row["id"], {})
+            rows[row["id"]] = {
+                **row,
+                "first_seen": old.get("first_seen", now.isoformat()),
+                "verified_at": now.isoformat(),
+            }
+        print(
+            f"ATS Direct manual discovery: verified {report['unique_verified']}/{len(leads)} leads"
+        )
     state["rows"] = list(rows.values())
-    if token or path.exists():
+    if leads or token or path.exists():
         save(path, state)
     return state["rows"]

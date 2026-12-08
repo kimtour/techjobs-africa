@@ -9,6 +9,11 @@ on:
         required: false
         default: all
         type: string
+      ats_direct_leads:
+        description: Space-separated original ATS posting URLs for one-time verification
+        required: false
+        default: ''
+        type: string
       scheduler_slot:
         description: Cloudflare scheduler slot (leave empty for a manual fetch)
         required: false
@@ -78,6 +83,7 @@ jobs:
         if: steps.claim.outputs.proceed == 'true'
         env:
           SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          ATS_DIRECT_LEADS: ${{ inputs.ats_direct_leads }}
           FETCH_SOURCE: ${{ github.event_name == 'schedule' && 'ats-direct' || inputs.source || 'all' }}
           SCHEDULER_SLOT: ${{ inputs.scheduler_slot }}
         run: |
