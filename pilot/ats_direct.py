@@ -87,6 +87,16 @@ def geo(location, mode, body):
     remote = mode == "remote"
     scope = SCOPE.search(body)
     broad = GLOBAL.search(location)
+    if remote and broad:
+        if re.search(r"\bworldwide\s*(?:[-/(]\s*)?(?:APAC|Asia Pacific)\b", location, re.I):
+            return "review"
+        duty_station = re.search(
+            r"(?im)^\s*(?:job )?location\s*:\s*(?:remote\s*[-:,]\s*)?"
+            r"(India|United States|Canada|United Kingdom|Australia|Portugal)\b",
+            body,
+        )
+        if duty_station:
+            return None
     if any(p in body.casefold() for p in RESTRICTED):
         return None
     if scope:
@@ -155,6 +165,9 @@ def candidate(
     if not id or not title or not url.startswith("https://"):
         raise ValueError("missing identity, title or secure posting URL")
     body = html.unescape(re.sub("<[^>]+>", " ", html.unescape(body)))
+    if re.search(r"listed on behalf of a partner company|why apply through jobgether", body, re.I):
+        return
+
     deadline = re.search(r"application deadline\s*[:–-]?\s*(\d{1,2} [A-Za-z]+ \d{4})", body, re.I)
     if deadline:
         try:

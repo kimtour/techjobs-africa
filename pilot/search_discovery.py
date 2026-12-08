@@ -256,18 +256,22 @@ def verify(hits, baseline, client, workable_rows, now, seeds=None):
                         counts["direct_feed_candidates"] += 1
         else:
             rows = {}
+            failed_keys = set()
             for key, url in keys.items():
                 try:
                     row = structured_candidate(client, ats, key[2], url, now)
                 except RobotsDenied:
                     counts["robots_or_policy_block"] += 1
+                    failed_keys.add(key)
                     continue
                 except (httpx.HTTPError, KeyError, ValueError, TypeError, SyntaxError):
                     counts["posting_fetch_failed"] += 1
+                    failed_keys.add(key)
                     continue
                 if row:
                     rows[key] = row
-        for key in keys:
+            keys = keys.keys() - failed_keys
+        for key in sorted(keys):
             row = rows.get(key)
             if ats == "JazzHR" and row and not row["review"]:
                 try:

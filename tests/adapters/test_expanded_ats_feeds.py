@@ -73,3 +73,28 @@ def test_structured_verification_respects_robots():
                 "https://example.myworkdayjobs.com/job/123",
                 datetime(2026, 12, 8, tzinfo=UTC),
             )
+
+
+@pytest.mark.parametrize(
+    "location,description",
+    [
+        ("Kenya", "This position is listed on behalf of a partner company."),
+        ("Remote (Worldwide APAC)", "Location: India (remote)"),
+        ("Worldwide", "Location: India (remote)"),
+    ],
+)
+def test_discovery_holds_intermediaries_and_conflicting_remote_labels(location, description):
+    from pilot.ats_direct import candidate
+
+    row = candidate(
+        "Lever",
+        "test",
+        "123",
+        "Data Engineer",
+        "Example",
+        location,
+        "remote",
+        description,
+        "https://jobs.lever.co/test/123",
+    )
+    assert row is None or row["review"]
