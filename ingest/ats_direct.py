@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 
+from ingest.ats_search import collect_search
 from ingest.models import CanonicalJob
 from pilot.ats_direct import board_jobs, match_url, norm, refresh, workable
 from pilot.public_feeds import EXTRA_FEEDS, public_board
@@ -50,6 +51,21 @@ def collect(state_dir: Path):
     failures = [
         f"{s['ats']}/{s['board']}: {s['status']}" for s in attempted if s["status"] != "complete"
     ]
+    public_path = state_dir.parent / "public/jobs.json"
+    baseline = json.loads(public_path.read_text())["jobs"] if public_path.exists() else []
+    # Direct feed records and protected feeds take precedence. Previous search
+    # results are reverified when they turn up in the next search.
+    direct_rows = [row for state in states for row in state.get("rows", [])]
+    direct_ids = {f"{SOURCE}:{row['id']}" for row in direct_rows}
+    baseline = [
+        job for job in baseline if SOURCE not in job["sources"] or job["job_id"] in direct_ids
+    ]
+    baseline.extend(
+        canonical(row).model_dump(mode="json") for row in direct_rows if not row["review"]
+    )
+    with httpx.Client(timeout=10) as client:
+        discovered = collect_search(state_dir, baseline, client)
+    states.append({"rows": discovered})
     candidates = {}
     requisitions = {}
     for state in states:

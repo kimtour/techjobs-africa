@@ -186,7 +186,7 @@ def company_title(company, title):
     return norm(company or ""), norm(title or "")
 
 
-def verify(hits, baseline, client, workable_rows, now, seeds=None):
+def verify(hits, baseline, client, workable_rows, now, seeds=None, *, accepted_rows=None):
     live_ids = set()
     live_links = set()
     live_titles = set()
@@ -296,6 +296,8 @@ def verify(hits, baseline, client, workable_rows, now, seeds=None):
                     continue
                 live_links.update(links)
                 live_titles.add(identity)
+                if accepted_rows is not None:
+                    accepted_rows.append({**row, "published": published.isoformat()})
                 verified.append(
                     {
                         "ats": ats,

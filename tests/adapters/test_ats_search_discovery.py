@@ -175,3 +175,35 @@ def test_workable_hits_remain_pending_without_complete_daily_snapshot():
     assert result["workable_snapshot_available"] is False
     assert result["by_provider"]["Workable"]["pending_workable_snapshot"] == 1
     assert result["unique_verified"] == 0
+
+
+def test_production_discovery_reuses_verified_result_during_cooldown(tmp_path, monkeypatch):
+    from datetime import timedelta
+
+    from ingest import ats_search
+
+    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setattr(
+        ats_search,
+        "search",
+        lambda *_: (
+            [ASHBY],
+            {"queries": 40, "account_usage_delta": 0, "free_searches_remaining": 204},
+        ),
+    )
+
+    def fake_verify(hits, baseline, client, workable, now, *, accepted_rows):
+        assert hits == [ASHBY]
+        accepted_rows.append({"id": "Ashby:example:1", "published": NOW.isoformat()})
+        return {"by_provider": {"Ashby": {"unique_verified": 1}}}
+
+    monkeypatch.setattr(ats_search, "verify", fake_verify)
+    rows = ats_search.collect_search(tmp_path, [], None, NOW)
+    assert rows[0]["first_seen"] == NOW.isoformat()
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Second refresh within the week should use cached search results")
+
+    monkeypatch.setattr(ats_search, "search", unexpected)
+    monkeypatch.setattr(ats_search, "verify", unexpected)
+    assert ats_search.collect_search(tmp_path, [], None, NOW + timedelta(hours=6)) == rows
