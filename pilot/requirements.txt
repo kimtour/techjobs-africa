@@ -1,0 +1,2 @@
+-r ../requirements-dev.txt
+lxml>=5.3,<7

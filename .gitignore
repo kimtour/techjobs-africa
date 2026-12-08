@@ -53,3 +53,4 @@ data_branch/
 
 # Personal Claude Code proxy configuration
 .claude/settings.local.json
+/.ats-pilot/
