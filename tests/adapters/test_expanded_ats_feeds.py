@@ -1,0 +1,75 @@
+from datetime import UTC, datetime
+
+import httpx
+import pytest
+
+from pilot.public_feeds import RobotsDenied, public_board, structured_candidate
+from pilot.search_discovery import posting_key
+
+
+@pytest.mark.parametrize(
+    "url,key",
+    [
+        (
+            "https://watu.applytojob.com/apply/jobs/details/VQp9Dx8elD",
+            ("JazzHR", "watu", "VQp9Dx8elD"),
+        ),
+        (
+            "https://jobs.eu.lever.co/Yassir/0b1fc63b-c626-4ef0-8ff7-e464e9574b7a/apply",
+            ("Lever", "api.eu.lever.co/Yassir", "0b1fc63b-c626-4ef0-8ff7-e464e9574b7a"),
+        ),
+        (
+            "https://chapter2.teamtailor.com/jobs/42-data-engineer",
+            ("Teamtailor", "chapter2.teamtailor.com", "42"),
+        ),
+        (
+            "https://team4tech.breezy.hr/p/b5f01dea124b-ai-project-manager",
+            ("Breezy HR", "team4tech.breezy.hr", "b5f01dea124b"),
+        ),
+    ],
+)
+def test_posting_links_route_to_exact_boards(url, key):
+    assert posting_key(url) == key
+
+
+def test_breezy_feed_uses_work_location_and_real_publication_date():
+    def response(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nAllow: /")
+        return httpx.Response(
+            200,
+            json=[
+                {
+                    "name": "Software Engineer",
+                    "id": "b5f01dea124b",
+                    "company": {"name": "Employer"},
+                    "locations": [
+                        {"city": "Nairobi", "country": {"name": "Kenya"}, "is_remote": True}
+                    ],
+                    "published_date": "2026-12-08T08:00:00Z",
+                    "url": "https://example.breezy.hr/p/b5f01dea124b-software-engineer",
+                }
+            ],
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(response)) as client:
+        count, rows = public_board(client, "Breezy HR", "example.breezy.hr")
+    assert count == len(rows) == 1
+    assert rows[0]["kenya"] and rows[0]["africa_remote"]
+    assert rows[0]["published"] == "2026-12-08T08:00:00Z"
+
+
+def test_structured_verification_respects_robots():
+    def response(req):
+        assert req.url.path == "/robots.txt"
+        return httpx.Response(200, text="User-agent: *\nDisallow: /")
+
+    with httpx.Client(transport=httpx.MockTransport(response)) as client:
+        with pytest.raises(RobotsDenied):
+            structured_candidate(
+                client,
+                "Workday",
+                "id",
+                "https://example.myworkdayjobs.com/job/123",
+                datetime(2026, 12, 8, tzinfo=UTC),
+            )

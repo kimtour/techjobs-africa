@@ -68,7 +68,7 @@ The report excludes matching posting IDs and URLs from the accepted TechKazi job
 It also holds normalized employer/title matches out of the verified total.
 
 The command checks the account before searching and requires an active $0 Free plan.
-It sends six searches without pagination, two per ATS, and uses a 200-search cap
+It sends two searches per ATS without pagination and uses a 200-search cap
 against account usage for the billing month. Supply `SERPAPI_API_KEY` as an environment
 variable locally or as a GitHub Actions secret for the hosted run. The authenticated
 Account API confirms usage without consuming a search.
@@ -80,10 +80,21 @@ checkpoint is unavailable. The discovery command does not request the XML feed.
 
 ```sh
 python -m pilot.search_discovery --data-dir .private-data \
-  --report .ats-pilot/serpapi-report.json
+  --report .ats-pilot/serpapi-report.json --include-direct-boards
 ```
 
 The hosted equivalent is the existing M0 Source Discovery workflow with
 `serpapi_dry_run=true` on the discovery branch. The JSON report includes counts
 and direct ATS links, with separate and overlapping Kenya and Africa-remote
 totals. This workflow only reads accepted records and produces a report.
+
+### Expanded provider coverage
+
+The production board manifest supports JazzHR XML, Lever Posting API, Teamtailor RSS
+and Breezy HR career-site JSON in addition to Ashby, Greenhouse and Workable.
+The four new feed adapters check each host's robots policy before fetching.
+The expanded dry run checks 20 ATS and employer search families with a Kenya query
+and an Africa-remote query for each. Other providers are verified using JobPosting
+structured data on the public vacancy page when its published date and geography
+are explicit. Search hits alone do not qualify. The 40-query dry run is manually
+dispatched because running it daily would exceed the free allowance.
