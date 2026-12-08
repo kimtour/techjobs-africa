@@ -70,8 +70,19 @@ def serp_get(client, endpoint, **parameters):
         raise DiscoveryError(f"SerpApi returned HTTP {exc.response.status_code}.") from None
     except (httpx.RequestError, ValueError):
         raise DiscoveryError("SerpApi could not be reached or returned invalid JSON.") from None
-    if not isinstance(data, dict) or data.get("error"):
-        raise DiscoveryError("SerpApi returned an error response.")
+    if not isinstance(data, dict):
+        raise DiscoveryError(f"SerpApi {endpoint} returned an invalid response.")
+    if data.get("error"):
+        # SerpApi documents this sentinel on successful zero-result searches.
+        empty_search = (
+            endpoint == "search.json"
+            and data.get("search_metadata", {}).get("status") == "Success"
+            and data.get("search_information", {}).get("organic_results_state") == "Fully empty"
+            and not data.get("organic_results")
+            and data["error"] == "Google hasn't returned any results for this query."
+        )
+        if not empty_search:
+            raise DiscoveryError(f"SerpApi {endpoint} returned an error response.")
     return data
 
 

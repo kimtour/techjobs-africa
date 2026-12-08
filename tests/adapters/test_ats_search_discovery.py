@@ -49,6 +49,16 @@ def test_free_plan_issues_six_week_filtered_queries():
         assert request.url.params["engine"] == "google"
         assert request.url.params["tbs"] == "qdr:w"
         queries.append(request.url.params["q"])
+        if len(queries) == 2:
+            return httpx.Response(
+                200,
+                json={
+                    "search_metadata": {"status": "Success"},
+                    "search_information": {"organic_results_state": "Fully empty"},
+                    "error": "Google hasn't returned any results for this query.",
+                },
+            )
+
         return httpx.Response(
             200,
             json={"search_metadata": {"status": "Success"}, "organic_results": [{"link": ASHBY}]},
@@ -56,7 +66,8 @@ def test_free_plan_issues_six_week_filtered_queries():
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         hits, usage = search(client, "test-key")
-    assert len(queries) == len(set(queries)) == len(hits) == 6
+    assert len(queries) == len(set(queries)) == 6
+    assert len(hits) == 5
     assert usage["account_usage_delta"] == 6
 
 
