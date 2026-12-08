@@ -98,3 +98,62 @@ def test_discovery_holds_intermediaries_and_conflicting_remote_labels(location, 
         "https://jobs.lever.co/test/123",
     )
     assert row is None or row["review"]
+
+
+def test_workable_verifies_employer_feed_without_daily_xml():
+    now = datetime(2026, 12, 8, 16, tzinfo=UTC)
+    shortcode = "62C90E09DE"
+    origin = "https://apply.workable.com"
+    original = f"{origin}/j/{shortcode}"
+    from pilot.search_discovery import verify
+
+    def respond(request):
+        if request.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nDisallow:")
+        if request.url.path == "/api/v1/widget/accounts/genesis-analytics":
+            return httpx.Response(
+                200,
+                json={
+                    "name": "Genesis Analytics",
+                    "jobs": [
+                        {
+                            "shortcode": shortcode,
+                            "title": "Lead Engineer, AI Capability Hub",
+                            "state": "Gauteng",
+                            "country": "South Africa",
+                            "url": original,
+                            "application_url": original + "/apply?source=feed",
+                            "published_on": "2026-12-02",
+                        },
+                        {
+                            "shortcode": shortcode,
+                            "title": "Lead Engineer, AI Capability Hub",
+                            "state": "Nairobi",
+                            "country": "Kenya",
+                        },
+                    ],
+                },
+            )
+        assert request.url.path == f"/api/v2/accounts/genesis-analytics/jobs/{shortcode}"
+        return httpx.Response(
+            200,
+            json={
+                "shortcode": shortcode,
+                "state": "published",
+                "isInternal": False,
+                "title": "Lead Engineer, AI Capability Hub",
+                "workplace": "hybrid",
+                "locations": [
+                    {"city": "Johannesburg", "country": "South Africa"},
+                    {"city": "Nairobi", "country": "Kenya"},
+                ],
+            },
+        )
+
+    leads = [original, f"{origin}/genesis-analytics/j/{shortcode}/"]
+    with httpx.Client(transport=httpx.MockTransport(respond)) as client:
+        report = verify(leads, [], client, None, now)
+    assert report["unique_verified"] == report["kenya"] == 1
+    assert report["africa_remote"] == 0
+    assert report["jobs"][0]["apply_url"] == original + "/apply?source=feed"
+    assert report["by_provider"]["Workable"]["repeat_hits"] == 1

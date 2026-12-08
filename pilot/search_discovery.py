@@ -64,8 +64,8 @@ def posting_key(url):
                 region = "api.eu.lever.co" if host == "jobs.eu.lever.co" else "api.lever.co"
                 return ats, f"{region}/{match[1]}", match[2].lower()
     elif ats == "Workable":
-        match = re.fullmatch(r"(?:[\w.-]+/)?j/([a-z0-9]+)(?:/apply)?", path, re.I)
-        return (ats, "", match[1].upper()) if match else None
+        match = re.fullmatch(r"(?:([\w.-]+)/)?j/([a-f0-9]{10})(?:/apply)?", path, re.I)
+        return (ats, "", match[2].upper()) if match else None
     elif ats == "JazzHR":
         match = re.fullmatch(
             r"(?:apply/jobs/details|app/share|apply)/([a-zA-Z0-9]{10})(?:/[^/]+)?", path
@@ -209,7 +209,15 @@ def verify(hits, baseline, client, workable_rows, now, seeds=None, *, accepted_r
     seen = set()
     verified = []
     ignored = 0
-    for url in hits:
+    for url in sorted(
+        hits,
+        key=lambda u: (
+            not (
+                u.startswith("https://apply.workable.com/")
+                and urlsplit(u).path.strip("/").split("/")[0] != "j"
+            )
+        ),
+    ):
         key = posting_key(url)
         if not key:
             ignored += 1
@@ -223,6 +231,12 @@ def verify(hits, baseline, client, workable_rows, now, seeds=None, *, accepted_r
         if key in live_ids or match_url(url) in live_links:
             tallies[ats]["existing_duplicates"] += 1
             continue
+        if ats == "Workable":
+            path = urlsplit(url).path.strip("/").split("/")
+            if len(path) >= 3 and path[1] == "j":
+                board = path[0].lower()
+                if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", board):
+                    board = ""
         groups[ats, board][key] = url
 
     for ats, boards in (seeds or {}).items():
@@ -231,10 +245,26 @@ def verify(hits, baseline, client, workable_rows, now, seeds=None, *, accepted_r
     for (ats, board), keys in sorted(groups.items()):
         counts = tallies[ats]
         if ats == "Workable":
+            rows = dict(workable_rows or {})
+            if board and (any(key not in rows for key in keys) or not keys):
+                try:
+                    _, postings = public_board(client, ats, board)
+                except (httpx.HTTPError, KeyError, ValueError, TypeError, SyntaxError):
+                    counts["board_fetch_failed"] += len(keys)
+                else:
+                    for row in postings:
+                        key = posting_key(row["url"])
+                        if key:
+                            rows.setdefault(key, row)
+                            if seeds and board in seeds.get(ats, []) and key not in seen:
+                                keys[key] = row["url"]
+                                seen.add(key)
+                                counts["direct_feed_candidates"] += 1
             if workable_rows is None:
-                counts["pending_workable_snapshot"] += len(keys)
-                continue
-            rows = workable_rows
+                pending = [key for key in keys if key not in rows]
+                counts["pending_workable_snapshot"] += len(pending)
+                for key in pending:
+                    keys.pop(key)
         elif ats in EXTRA_FEEDS or ats in {"Ashby", "Greenhouse"}:
             try:
                 if ats in EXTRA_FEEDS:

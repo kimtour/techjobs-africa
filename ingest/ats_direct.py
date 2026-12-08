@@ -12,6 +12,7 @@ from ingest.models import CanonicalJob
 from pilot.ats_direct import board_jobs, match_url, norm, refresh, workable
 from pilot.public_feeds import EXTRA_FEEDS, public_board
 from pilot.schema import canonical
+from pilot.search_discovery import posting_key
 
 SOURCE = "ats-direct"
 # Preserve the once-a-day allowance across the local pilot and the first hosted run.
@@ -31,9 +32,9 @@ def collect(state_dir: Path):
                     refresh(
                         ats,
                         board,
-                        lambda: (public_board if ats in EXTRA_FEEDS else board_jobs)(
-                            client, ats, board
-                        ),
+                        lambda: (
+                            public_board if ats in EXTRA_FEEDS or ats == "Workable" else board_jobs
+                        )(client, ats, board),
                         cache=cache,
                     )
                 )
@@ -103,6 +104,11 @@ def suppress_overlaps(jobs: list[CanonicalJob]) -> list[CanonicalJob]:
     protected = [job for job in jobs if SOURCE not in job.sources]
     names = {identity(job) for job in protected}
     urls = {match_url(str(job.preferred_apply_url)) for job in protected}
+    workable_keys = {
+        key
+        for job in protected
+        if (key := posting_key(str(job.preferred_apply_url))) and key[0] == "Workable"
+    }
     for job in jobs:
         if SOURCE not in job.sources or not job.ats_posting:
             continue
@@ -110,8 +116,11 @@ def suppress_overlaps(jobs: list[CanonicalJob]) -> list[CanonicalJob]:
             match_url(job.ats_posting.exact_apply_url),
             match_url(str(job.ats_posting.original_url)),
         }
-        if links & urls or identity(job) in names:
+        key = posting_key(str(job.ats_posting.original_url))
+        if links & urls or identity(job) in names or key in workable_keys:
             continue
+        if key and key[0] == "Workable":
+            workable_keys.add(key)
         urls.update(links)
         protected.append(job)
     return protected

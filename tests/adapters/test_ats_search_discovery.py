@@ -15,7 +15,7 @@ ACCOUNT = {
 NOW = datetime(2026, 12, 8, 17, tzinfo=UTC)
 ASHBY = "https://jobs.ashbyhq.com/example/0b1fc63b-c626-4ef0-8ff7-e464e9574b7a"
 GH = "https://job-boards.greenhouse.io/employer/jobs/"
-WORKABLE = "https://apply.workable.com/j/T123X"
+WORKABLE = "https://apply.workable.com/j/AB1234CD56"
 
 
 @pytest.mark.parametrize(
@@ -129,7 +129,7 @@ def test_live_posting_identity_date_window_dedup_and_eligibility():
         )
 
     work_row = {
-        "id": "Workable:Test employer:T123X",
+        "id": "Workable:Test employer:AB1234CD56",
         "title": "IT Support Engineer",
         "company": "Test employer",
         "published": "Tue, 08 Dec 2026 09:00:00 UTC",
@@ -157,7 +157,7 @@ def test_live_posting_identity_date_window_dedup_and_eligibility():
         *[GH + str(i) for i in range(1, 6)],
     ]
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
-        report = verify(hits, baseline, client, {("Workable", "", "T123X"): work_row}, NOW)
+        report = verify(hits, baseline, client, {("Workable", "", "AB1234CD56"): work_row}, NOW)
     assert report["unique_verified"] == 3
     assert report["kenya"] == 2 and report["africa_remote"] == 2 and report["both"] == 1
     assert report["ignored_result_urls"] == 1

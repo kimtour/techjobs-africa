@@ -9,7 +9,7 @@ from urllib.robotparser import RobotFileParser
 
 from lxml import etree, html
 
-from pilot.ats_direct import candidate
+from pilot.ats_direct import candidate, nations
 
 NS = {"tt": "https://teamtailor.com/locations"}
 EXTRA_FEEDS = {"JazzHR", "Lever", "Teamtailor", "Breezy HR"}
@@ -82,6 +82,8 @@ def join_parts(values):
 
 
 def public_board(client, ats, board):
+    if ats == "Workable":
+        return workable_board(client, board)
     endpoint = feed_urls(ats, board)
     response = checked_get(client, endpoint)
     rows = []
@@ -274,3 +276,59 @@ def structured_candidate(client, ats, identity, url, now):
         url,
         published=job["datePosted"],
     )
+
+
+def workable_board(client, board):
+    """Read published jobs via Workable's public employer widget and job details."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", board):
+        raise ValueError("Invalid Workable employer")
+    host = "https://apply.workable.com"
+    feed = checked_get(client, f"{host}/api/v1/widget/accounts/{board}?details=true").json()
+    entries = feed["jobs"]
+    if not isinstance(entries, list) or not feed.get("name"):
+        raise ValueError("Invalid Workable employer feed")
+    grouped = {}
+    for entry in entries:
+        code = entry["shortcode"]
+        if re.fullmatch(r"[A-F0-9]{10}", code):
+            grouped.setdefault(code, []).append(entry)
+    rows = []
+    for code, variants in grouped.items():
+        main = variants[0]
+        if re.search(r"talent (?:pool|community)|expression of interest", main["title"], re.I):
+            continue
+        if not any(j.get("telecommuting") or nations(j.get("country") or "") for j in variants):
+            continue
+        response = checked_get(client, f"{host}/api/v2/accounts/{board}/jobs/{code}")
+        detail = response.json()
+        if (
+            detail.get("shortcode") != code
+            or detail.get("state") != "published"
+            or detail.get("isInternal") is not False
+        ):
+            continue
+        places = join_parts(
+            join_parts([loc.get("city"), loc.get("country")])
+            for loc in detail.get("locations", [])
+            if not loc.get("hidden")
+        )
+        mode = {"on_site": "onsite", "hybrid": "hybrid", "remote": "remote"}.get(
+            detail.get("workplace"), "remote" if detail.get("remote") else "unspecified"
+        )
+        description = join_parts(detail.get(field) for field in ("description", "requirements"))
+        row = candidate(
+            "Workable",
+            feed["name"],
+            code,
+            detail["title"],
+            feed["name"],
+            places,
+            mode,
+            description,
+            main["url"],
+            main.get("application_url") or "",
+            published=main.get("published_on") or detail.get("published") or "",
+        )
+        if row:
+            rows.append(row)
+    return len(grouped), rows
