@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: techjobs-m0-discovery
+  group: ${{ inputs.ats_direct && inputs.apify_preflight && 'techjobs-apify-observer' || 'techjobs-m0-discovery' }}
   cancel-in-progress: false
 
 jobs:
@@ -41,7 +41,7 @@ jobs:
           python -m pip install -r requirements-m0.txt
 
       - name: Probe ATS Direct boards and robots
-        if: inputs.ats_direct && !inputs.serpapi_dry_run
+        if: inputs.ats_direct && !inputs.serpapi_dry_run && !inputs.apify_preflight
         run: |
           pip install -r pilot/requirements.txt
           python -m pilot.probe
@@ -57,7 +57,7 @@ jobs:
           fi
 
       - name: Read accepted jobs and Workable checkpoint
-        if: inputs.serpapi_dry_run || inputs.apify_preflight
+        if: inputs.serpapi_dry_run || (inputs.apify_preflight && !inputs.ats_direct)
         uses: ./.github/actions/checkout-data
         with:
           ssh-key: ${{ secrets.DATA_REPO_SSH_KEY }}
@@ -81,7 +81,7 @@ jobs:
           retention-days: 7
 
       - name: Benchmark Apify free-credit ATS discovery
-        if: inputs.apify_preflight
+        if: inputs.apify_preflight && !inputs.ats_direct
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
         run: |
@@ -90,15 +90,23 @@ jobs:
             --report "$RUNNER_TEMP/apify-ats-report.json"
 
       - name: Upload Apify benchmark report
-        if: always() && inputs.apify_preflight
+        if: always() && inputs.apify_preflight && !inputs.ats_direct
         uses: actions/upload-artifact@v4
         with:
           name: apify-ats-report
           path: ${{ runner.temp }}/apify-ats-report.json
           retention-days: 3
 
+      - name: Read Apify benchmark progress
+        if: inputs.apify_preflight && inputs.ats_direct
+        env:
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pilot.apify_observe
+
       - name: Run M0 discovery probe
-        if: "!inputs.ats_direct && !inputs.serpapi_dry_run && !inputs.apify_preflight"
+        if: "!inputs.ats_direct && !inputs.serpapi_dry_run && !inputs.apify_preflight && !inputs.apify_preflight"
         env:
           CRAWLER_CONTACT_URL: ${{ vars.CRAWLER_CONTACT_URL }}
           CRAWLER_CONTACT_EMAIL: ${{ vars.CRAWLER_CONTACT_EMAIL }}
@@ -107,7 +115,7 @@ jobs:
           python ingest/m0_probe.py
 
       - name: Upload M0 results
-        if: "!inputs.ats_direct && !inputs.serpapi_dry_run && !inputs.apify_preflight"
+        if: "!inputs.ats_direct && !inputs.serpapi_dry_run && !inputs.apify_preflight && !inputs.apify_preflight"
         uses: actions/upload-artifact@v4
         with:
           name: m0-discovery-results
