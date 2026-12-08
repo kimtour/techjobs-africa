@@ -1,5 +1,6 @@
 """Production ATS snapshots and protected-feed precedence."""
 
+import hashlib
 import json
 import time
 from datetime import datetime
@@ -9,7 +10,7 @@ import httpx
 
 from ingest.ats_search import collect_search
 from ingest.models import CanonicalJob
-from pilot.ats_direct import board_jobs, match_url, norm, refresh, workable
+from pilot.ats_direct import board_jobs, match_url, norm, refresh, save, workable
 from pilot.public_feeds import EXTRA_FEEDS, public_board
 from pilot.schema import canonical
 from pilot.search_discovery import posting_key
@@ -19,9 +20,28 @@ SOURCE = "ats-direct"
 WORKABLE_FIRST_ALLOWED = datetime.fromisoformat("2026-12-09T11:14:42+03:00").timestamp()
 
 
+def repair_workable_checkpoint(cache: Path) -> None:
+    # Run 48096758643 stored the Genesis board in the legacy global slot.
+    # Identify that exact attempt so a legitimate global snapshot is preserved.
+    legacy = cache / "60ad359f2fb59bb3.json"
+    if not legacy.exists():
+        return
+    state = json.loads(legacy.read_text())
+    if state.get("attempt_at") != 1796744575.6864305:
+        return
+    board = "genesis-analytics"
+    key = hashlib.sha256(f"Workable:{board}".encode()).hexdigest()[:16]
+    target = cache / f"{key}.json"
+    if not target.exists():
+        state.update(board=board, next=state["attempt_at"] + 21600)
+        save(target, state)
+    save(legacy, {})
+
+
 def collect(state_dir: Path):
     cache = state_dir / SOURCE
     cache.mkdir(parents=True, exist_ok=True)
+    repair_workable_checkpoint(cache)
     boards = json.loads(Path("pilot/boards.json").read_text())
     states = []
     start = time.time()

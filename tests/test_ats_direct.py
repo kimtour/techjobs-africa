@@ -63,3 +63,13 @@ def test_cutover_preserves_protected_records_and_suppresses_future_duplicates(
     assert not any("jsearch" in key for key in read_jobs(tmp_path / "canonical/jobs.json"))
     with pytest.raises(ValueError, match="retired"):
         main.run_ingestion(tmp_path, source_ids=["jsearch"])
+
+
+def test_workable_employer_and_global_feed_have_independent_checkpoints(tmp_path):
+    from pilot.ats_direct import refresh
+
+    employer = refresh("Workable", "genesis-analytics", lambda: (2, []), cache=tmp_path)
+    global_feed = refresh("Workable", "global", lambda: (3, []), cache=tmp_path)
+    assert employer["count"] == 2 and global_feed["count"] == 3
+    assert employer["next"] - employer["attempt_at"] == 21600
+    assert global_feed["next"] - global_feed["attempt_at"] == 86400

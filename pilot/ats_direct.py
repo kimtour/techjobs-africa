@@ -353,8 +353,7 @@ def save(path, data):
 
 def refresh(ats, board, fetch, *, cache=None, first_allowed=0):
     cache = CACHE if cache is None else cache
-    if ats == "Workable":
-        board = "global"
+    is_workable_xml = ats == "Workable" and board == "global"
     key = hashlib.sha256(f"{ats}:{board}".encode()).hexdigest()[:16]
     path = cache / f"{key}.json"
     with (cache / f"{key}.lock").open("a+") as lock:
@@ -363,7 +362,7 @@ def refresh(ats, board, fetch, *, cache=None, first_allowed=0):
         now = time.time()
         if now < max(state.get("next", 0), first_allowed):
             return state or {"status": "waiting"}
-        state["next"] = now + (86400 if ats == "Workable" else 21600)
+        state["next"] = now + (86400 if is_workable_xml else 21600)
         state.update(ats=ats, board=board, status="interrupted", attempt_at=now)
         save(path, state)
         try:
@@ -399,7 +398,7 @@ if __name__ == "__main__":
         ats, board = sys.argv[1:]
         s = refresh(
             ats,
-            board,
+            "global" if ats == "Workable" else board,
             lambda: workable(client) if ats == "Workable" else board_jobs(client, ats, board),
         )
         print(ats, board, s["status"], s.get("count"), len(s.get("rows", [])))

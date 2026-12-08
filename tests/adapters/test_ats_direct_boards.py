@@ -34,7 +34,8 @@ def test_gh_identifiers():
 @pytest.mark.parametrize("source", ["Ashby", "Workable"])
 def test_failed_read_preserves_accepted_rows(tmp_path, monkeypatch, source):
     monkeypatch.setattr(ats, "CACHE", tmp_path)
-    previous = ats.refresh(source, "test", lambda: (1, [{"id": "stable"}]))
+    board = "global" if source == "Workable" else "test"
+    previous = ats.refresh(source, board, lambda: (1, [{"id": "stable"}]))
     path = next(tmp_path.glob("*.json"))
     previous["next"] = 0
     path.write_text(json.dumps(previous))
@@ -48,10 +49,10 @@ def test_failed_read_preserves_accepted_rows(tmp_path, monkeypatch, source):
                 return ats.workable(client)
         raise httpx.ReadTimeout("timeout")
 
-    result = ats.refresh(source, "test", failure)
+    result = ats.refresh(source, board, failure)
     assert result["rows"] == previous["rows"]
     assert result["status"] != "complete"
-    assert ats.refresh(source, "test", lambda: pytest.fail("unexpected retry")) == result
+    assert ats.refresh(source, board, lambda: pytest.fail("unexpected retry")) == result
 
 
 def test_elapsed_deadline_and_workable_url():
