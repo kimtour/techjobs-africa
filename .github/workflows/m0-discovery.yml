@@ -57,7 +57,7 @@ jobs:
           fi
 
       - name: Read accepted jobs and Workable checkpoint
-        if: inputs.serpapi_dry_run
+        if: inputs.serpapi_dry_run || inputs.apify_preflight
         uses: ./.github/actions/checkout-data
         with:
           ssh-key: ${{ secrets.DATA_REPO_SSH_KEY }}
@@ -80,11 +80,22 @@ jobs:
           path: ${{ runner.temp }}/ats-search-report.json
           retention-days: 7
 
-      - name: Check Apify free allowance
+      - name: Benchmark Apify free-credit ATS discovery
         if: inputs.apify_preflight
         env:
           APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-        run: python -m pilot.apify_preflight
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pilot.apify_benchmark --data-dir .private-data \
+            --report "$RUNNER_TEMP/apify-ats-report.json"
+
+      - name: Upload Apify benchmark report
+        if: always() && inputs.apify_preflight
+        uses: actions/upload-artifact@v4
+        with:
+          name: apify-ats-report
+          path: ${{ runner.temp }}/apify-ats-report.json
+          retention-days: 3
 
       - name: Run M0 discovery probe
         if: "!inputs.ats_direct && !inputs.serpapi_dry_run && !inputs.apify_preflight"
