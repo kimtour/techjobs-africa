@@ -7,6 +7,7 @@ from urllib.robotparser import RobotFileParser
 import httpx
 
 from pilot.ats_direct import WORKABLE, board_jobs
+from pilot.public_feeds import EXTRA_FEEDS, public_board
 
 
 def main():
@@ -32,7 +33,9 @@ def main():
                 raise RuntimeError(f"ATS probe disallowed by {origin}")
         for ats, boards in json.loads(Path("pilot/boards.json").read_text()).items():
             for board in boards:
-                total, rows = board_jobs(client, ats, board)
+                total, rows = (public_board if ats in EXTRA_FEEDS else board_jobs)(
+                    client, ats, board
+                )
                 print(ats, board, "complete", total, "candidates", len(rows))
 
 

@@ -14,25 +14,17 @@ from zoneinfo import ZoneInfo
 import httpx
 
 from pilot.ats_direct import board_jobs, match_url, norm
-from pilot.schema import timestamp
-
-PROVIDERS = ("Ashby", "Greenhouse", "Workable")
-HOSTS = {
-    "jobs.ashbyhq.com": "Ashby",
-    "job-boards.greenhouse.io": "Greenhouse",
-    "boards.greenhouse.io": "Greenhouse",
-    "apply.workable.com": "Workable",
-}
-QUERIES = (
-    "site:jobs.ashbyhq.com (Kenya OR Nairobi) (software OR data OR technology)",
-    "site:jobs.ashbyhq.com remote (Africa OR worldwide) (engineer OR security OR cloud)",
-    "(site:job-boards.greenhouse.io OR site:boards.greenhouse.io) (Kenya OR Nairobi) "
-    "(software OR data OR ICT)",
-    "(site:job-boards.greenhouse.io OR site:boards.greenhouse.io) remote "
-    "(Africa OR worldwide) (software OR engineering OR DevOps)",
-    "site:apply.workable.com (Kenya OR Nairobi) (developer OR software OR ICT OR data)",
-    "site:apply.workable.com remote (Africa OR worldwide) (engineer OR security OR cloud)",
+from pilot.public_feeds import (
+    EXTRA_FEEDS,
+    RobotsDenied,
+    job_schema,
+    public_board,
+    structured_candidate,
 )
+from pilot.schema import timestamp
+from pilot.search_hosts import PROVIDERS, SEARCH_SITES, build_queries
+
+QUERIES = tuple(build_queries())
 EAT = ZoneInfo("Africa/Nairobi")
 MONTHLY_CAP = 200
 
@@ -47,17 +39,48 @@ def posting_key(url):
         parsed = urlsplit(url)
     except ValueError:
         return None
-    ats = HOSTS.get(parsed.netloc.lower())
-    if parsed.scheme != "https" or not ats:
+    if parsed.scheme != "https" or parsed.username or not parsed.hostname:
         return None
+    host = parsed.hostname.lower()
+    if parsed.netloc.lower() != host:
+        return None
+    ats = next(
+        (
+            provider
+            for provider, domains in SEARCH_SITES.items()
+            if any(host == d or host.endswith("." + d) for d in domains)
+        ),
+        None,
+    )
     path = unquote(parsed.path).strip("/")
     if ats == "Ashby":
         match = re.fullmatch(r"([\w .-]+)/([a-f0-9-]{36})(?:/application)?", path, re.I)
-    elif ats == "Greenhouse":
-        match = re.fullmatch(r"([\w.-]+)/jobs/(\d+)", path, re.I)
-    else:
+    elif ats in {"Greenhouse", "Lever"}:
+        if ats == "Greenhouse":
+            match = re.fullmatch(r"([\w.-]+)/jobs/(\d+)", path, re.I)
+        else:
+            match = re.fullmatch(r"([\w.-]+)/([a-f0-9-]{36})(?:/apply)?", path, re.I)
+            if match:
+                region = "api.eu.lever.co" if host == "jobs.eu.lever.co" else "api.lever.co"
+                return ats, f"{region}/{match[1]}", match[2].lower()
+    elif ats == "Workable":
         match = re.fullmatch(r"(?:[\w.-]+/)?j/([a-z0-9]+)(?:/apply)?", path, re.I)
         return (ats, "", match[1].upper()) if match else None
+    elif ats == "JazzHR":
+        match = re.fullmatch(
+            r"(?:apply/jobs/details|app/share|apply)/([a-zA-Z0-9]{10})(?:/[^/]+)?", path
+        )
+        return (ats, host.split(".")[0], match[1]) if match else None
+    elif ats == "Teamtailor":
+        match = re.fullmatch(r"(?:[a-z-]+/)?jobs/(\d+)(?:-[^/]+)?", path)
+        return (ats, host, match[1]) if match else None
+    elif ats == "Breezy HR":
+        match = re.fullmatch(r"p/([a-f0-9]{12,16})(?:-[^/]+)?", path)
+        return (ats, host, match[1]) if match else None
+    elif ats and path and not (ats == "BambooHR" and host == "www.bamboohr.com"):
+        return ats, host, match_url(url)
+    else:
+        return None
     return (ats, match[1].casefold(), match[2].lower()) if match else None
 
 
@@ -104,7 +127,7 @@ def free_account(client, token):
 def search(client, token):
     used, left = free_account(client, token)
     if min(left, MONTHLY_CAP - used) < len(QUERIES):
-        raise DiscoveryError("Too few free searches remain for this six-query dry run.")
+        raise DiscoveryError("Too few free searches remain for this dry run.")
     hits = []
     for query in QUERIES:
         data = serp_get(
@@ -163,7 +186,7 @@ def company_title(company, title):
     return norm(company or ""), norm(title or "")
 
 
-def verify(hits, baseline, client, workable_rows, now):
+def verify(hits, baseline, client, workable_rows, now, seeds=None):
     live_ids = set()
     live_links = set()
     live_titles = set()
@@ -202,6 +225,9 @@ def verify(hits, baseline, client, workable_rows, now):
             continue
         groups[ats, board][key] = url
 
+    for ats, boards in (seeds or {}).items():
+        for board in boards:
+            groups[ats, board]
     for (ats, board), keys in sorted(groups.items()):
         counts = tallies[ats]
         if ats == "Workable":
@@ -209,15 +235,47 @@ def verify(hits, baseline, client, workable_rows, now):
                 counts["pending_workable_snapshot"] += len(keys)
                 continue
             rows = workable_rows
-        else:
+        elif ats in EXTRA_FEEDS or ats in {"Ashby", "Greenhouse"}:
             try:
-                _, postings = board_jobs(client, ats, board)
-            except (httpx.HTTPError, KeyError, ValueError, TypeError):
+                if ats in EXTRA_FEEDS:
+                    _, postings = public_board(client, ats, board)
+                    rows = {posting_key(row["url"]): row for row in postings}
+                    rows.pop(None, None)
+                else:
+                    _, postings = board_jobs(client, ats, board)
+                    rows = {
+                        (ats, board, row["id"].rsplit(":", 1)[1].lower()): row for row in postings
+                    }
+            except (httpx.HTTPError, KeyError, ValueError, TypeError, SyntaxError):
                 counts["board_fetch_failed"] += len(keys)
                 continue
-            rows = {(ats, board, row["id"].rsplit(":", 1)[1].lower()): row for row in postings}
+            if seeds and board in seeds.get(ats, []):
+                for key, row in rows.items():
+                    if key not in seen and key not in keys:
+                        keys[key] = row["url"]
+                        counts["direct_feed_candidates"] += 1
+        else:
+            rows = {}
+            for key, url in keys.items():
+                try:
+                    row = structured_candidate(client, ats, key[2], url, now)
+                except RobotsDenied:
+                    counts["robots_or_policy_block"] += 1
+                    continue
+                except (httpx.HTTPError, KeyError, ValueError, TypeError, SyntaxError):
+                    counts["posting_fetch_failed"] += 1
+                    continue
+                if row:
+                    rows[key] = row
         for key in keys:
             row = rows.get(key)
+            if ats == "JazzHR" and row and not row["review"]:
+                try:
+                    payload = job_schema(client, row["url"])
+                except (httpx.HTTPError, KeyError, ValueError, TypeError, SyntaxError):
+                    payload = None
+                if payload and payload.get("datePosted"):
+                    row = {**row, "published": payload["datePosted"]}
             if not row:
                 counts["not_verified_open_tech"] += 1
             elif row["review"] or not (row["kenya"] or row["africa_remote"]):
@@ -271,6 +329,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--data-dir", required=True, type=Path)
     parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--include-direct-boards", action="store_true")
     args = parser.parse_args()
     token = os.environ.get("SERPAPI_API_KEY", "").strip()
     if not token:
@@ -283,7 +342,14 @@ def main():
         workable_rows = load_workable(args.data_dir, now)
         with httpx.Client(timeout=25) as client:
             hits, usage = search(client, token)
-            result = verify(hits, baseline, client, workable_rows, now)
+            seeds = None
+            if args.include_direct_boards:
+                seeds = json.loads(Path("pilot/boards.json").read_text())
+                seeds["Lever"] = [
+                    board if "/" in board else f"api.lever.co/{board}"
+                    for board in seeds.get("Lever", [])
+                ]
+            result = verify(hits, baseline, client, workable_rows, now, seeds)
         result["serpapi"] = usage
     except DiscoveryError as exc:
         parser.exit(2, f"{exc}\n")

@@ -9,6 +9,7 @@ import httpx
 
 from ingest.models import CanonicalJob
 from pilot.ats_direct import board_jobs, match_url, norm, refresh, workable
+from pilot.public_feeds import EXTRA_FEEDS, public_board
 from pilot.schema import canonical
 
 SOURCE = "ats-direct"
@@ -26,7 +27,14 @@ def collect(state_dir: Path):
         for ats, entries in boards.items():
             for board in entries:
                 states.append(
-                    refresh(ats, board, lambda: board_jobs(client, ats, board), cache=cache)
+                    refresh(
+                        ats,
+                        board,
+                        lambda: (public_board if ats in EXTRA_FEEDS else board_jobs)(
+                            client, ats, board
+                        ),
+                        cache=cache,
+                    )
                 )
         states.append(
             refresh(

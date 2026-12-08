@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import httpx
 import pytest
 
-from pilot.search_discovery import DiscoveryError, free_account, search, verify
+from pilot.search_discovery import QUERIES, DiscoveryError, free_account, search, verify
 
 ACCOUNT = {
     "plan_id": "free",
@@ -66,9 +66,9 @@ def test_free_plan_issues_six_week_filtered_queries():
 
     with httpx.Client(transport=httpx.MockTransport(respond)) as client:
         hits, usage = search(client, "test-key")
-    assert len(queries) == len(set(queries)) == 6
-    assert len(hits) == 5
-    assert usage["account_usage_delta"] == 6
+    assert len(queries) == len(set(queries)) == len(QUERIES)
+    assert len(hits) == len(QUERIES) - 1
+    assert usage["account_usage_delta"] == len(QUERIES)
 
 
 def test_account_http_errors_do_not_expose_key():

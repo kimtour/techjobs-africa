@@ -21,7 +21,7 @@ concurrency:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
 
     steps:
       - name: Checkout code
@@ -67,7 +67,7 @@ jobs:
         run: |
           pip install -r requirements-dev.txt
           python -m pilot.search_discovery --data-dir .private-data \
-            --report "$RUNNER_TEMP/ats-search-report.json"
+            --report "$RUNNER_TEMP/ats-search-report.json" --include-direct-boards
 
       - name: Upload search discovery report
         if: inputs.serpapi_dry_run
