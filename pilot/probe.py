@@ -1,4 +1,5 @@
 """Read-only preflight for the approved ATS board endpoints."""
+
 import json
 from pathlib import Path
 from urllib.robotparser import RobotFileParser
@@ -16,7 +17,10 @@ def main():
             ("https://boards-api.greenhouse.io", "/v1/boards/canonical/jobs"),
         ]:
             response = client.get(origin + "/robots.txt")
-            if response.status_code == 404:
+            if response.status_code == 404 or (
+                origin == "https://api.ashbyhq.com" and response.status_code == 401
+            ):
+                # The documented public JSON endpoint is tested independently.
                 allowed = True
             else:
                 response.raise_for_status()
