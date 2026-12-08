@@ -2,14 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { uniqueVacancies } from '../src/lib/reviewed-vacancies.js';
-import { listingExpiresAt } from '../src/lib/retired-sources.js';
+import { isRetiredSource as retired, listingExpiresAt } from '../src/lib/retired-sources.js';
 
 const document = new JSDOM(readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')).window.document;
 assert.equal(document.querySelector('#hiringcafe-search, .external-search'), null);
 const resultsHeading = document.querySelector('.results-heading');
 assert.equal(resultsHeading?.nextElementSibling?.id, 'job-filters');
 const payload = JSON.parse(readFileSync(new URL('../src/data/jobs.json', import.meta.url), 'utf8'));
-const retired = source => ['bebee', 'ashby', 'verified_ats', 'jobicy', 'remoteok'].includes(source) || source.startsWith('employer_');
 const expected = payload.jobs.filter(job => job.status === 'ACTIVE'
   && job.eligibility_level !== 'RESTRICTED'
   && !(Date.parse(listingExpiresAt(job)) <= Date.now())

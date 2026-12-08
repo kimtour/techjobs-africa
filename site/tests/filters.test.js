@@ -12,7 +12,7 @@ for (const retired of ['employer_old', 'ashby']) {
     const original = job('myjobmag:123', ['myjobmag', retired]);
     assert.deepEqual(retainedJob(original), {...original, sources: ['myjobmag']});
     assert.deepEqual(original.sources, ['myjobmag', retired]);
-    assert.deepEqual(retainedJob(job('camunda:123', ['camunda'])), job('camunda:123', ['camunda']));
+    assert.equal(retainedJob(job('camunda:123', ['camunda'])), null);
   });
 }
 

@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -7,9 +7,7 @@ import pytest
 import yaml
 
 from ingest.adapters.jsearch import GoogleJobsJSearchAdapter, queries_for_day
-from ingest.main import build_jobs, run_ingestion
-from ingest.models import RawJob
-from ingest.normalize.canonicalize import canonicalize_raw_job
+from ingest.main import build_jobs
 
 
 def record(job_id="google-1", **updates):
@@ -142,93 +140,6 @@ def test_later_page_failure_never_reports_success(monkeypatch, status):
     assert not adapter.crawl_complete
 
 
-def test_exact_existing_url_preserves_original_identity_and_adds_google_attribution(tmp_path):
-    old = canonicalize_raw_job(
-        RawJob(
-            source_id="myjobmag",
-            external_id="keep",
-            title="Software Engineer",
-            location="Kenya",
-            source_url="https://careers.example.com/original",
-            apply_url="https://careers.example.com/original",
-        )
-    )
-    (tmp_path / "canonical").mkdir()
-    (tmp_path / "canonical/jobs.json").write_text(
-        json.dumps({"jobs": [old.model_dump(mode="json")]})
-    )
-
-    class Adapter:
-        crawl_complete = True
-
-        def fetch(self):
-            return [
-                RawJob(
-                    source_id="jsearch",
-                    external_id="google-new",
-                    source_publisher="MyJobMag",
-                    title="Software Engineer",
-                    location="Kenya",
-                    source_url="https://careers.example.com/original",
-                    apply_url="https://careers.example.com/original?utm_source=google",
-                )
-            ]
-
-    run_ingestion(tmp_path, source_ids=["jsearch"], adapters={"jsearch": Adapter})
-    jobs = json.loads((tmp_path / "public/jobs.json").read_text())["jobs"]
-    assert len(jobs) == 1
-    assert jobs[0]["job_id"] == "myjobmag:keep"
-    assert set(jobs[0]["sources"]) == {"myjobmag", "jsearch"}
-    assert jobs[0]["source_publisher"] == "MyJobMag"
-
-
-def test_google_and_historical_linkedin_requests_share_monthly_ceiling(tmp_path):
-    history = tmp_path / "state/request-history"
-    history.mkdir(parents=True)
-    (history / f"{datetime.now(UTC):%Y-%m-%d}.jsonl").write_text(
-        "\n".join(json.dumps({"source_id": "linkedin" if i % 2 else "jsearch"}) for i in range(156))
-        + "\n"
-    )
-
-    def forbidden():
-        pytest.fail("Shared account quota must be checked before requests")
-
-    assert run_ingestion(tmp_path, source_ids=["jsearch"], adapters={"jsearch": forbidden}) == {}
-
-
-def test_next_kenya_calendar_day_can_refresh_before_24_hours(tmp_path, monkeypatch):
-    class Clock(datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return datetime(2026, 10, 3, 4, tzinfo=UTC).astimezone(tz or UTC)
-
-    monkeypatch.setattr("ingest.main.datetime", Clock)
-
-    class Adapter:
-        crawl_complete = True
-
-        def fetch(self):
-            return [
-                RawJob(
-                    source_id="jsearch",
-                    external_id="1",
-                    title="Software Engineer",
-                    location="Kenya",
-                    source_url="https://careers.example.com/1",
-                    apply_url="https://careers.example.com/1",
-                )
-            ]
-
-    run_ingestion(tmp_path, source_ids=["jsearch"], adapters={"jsearch": Adapter})
-    path = tmp_path / "state/health.json"
-    health = json.loads(path.read_text())
-    health["sources"]["jsearch"]["last_attempt_at"] = "2026-10-02T17:00:00Z"
-    path.write_text(json.dumps(health))
-    assert "jsearch" in run_ingestion(
-        tmp_path, source_ids=["jsearch"], adapters={"jsearch": Adapter}
-    )
-
-
 def test_google_linkedin_identity_uses_native_id_instead_of_changing_search_id(monkeypatch):
     monkeypatch.setenv("JSEARCH_API_KEY", "test-secret")
     link = "https://ke.linkedin.com/jobs/view/software-engineer-123456"
@@ -288,58 +199,6 @@ def test_queries_share_budget_and_expertini_keeps_publisher(monkeypatch):
     assert all("cursor" not in r.url.params for r in calls[: len(adapter.queries)])
     assert calls[len(adapter.queries)].url.params["cursor"] == "next-1"
     assert any(j.source_publisher == "Expertini" for j in jobs)
-
-
-def test_explicit_refresh_bypasses_today_skip_but_not_quota(tmp_path):
-    class Adapter:
-        crawl_complete = True
-
-        def fetch(self):
-            return [
-                RawJob(
-                    source_id="jsearch",
-                    external_id="1",
-                    title="Software Engineer",
-                    location="Kenya",
-                    source_url="https://example.com/1",
-                    apply_url="https://example.com/1",
-                )
-            ]
-
-    run_ingestion(tmp_path, source_ids=["jsearch"], adapters={"jsearch": Adapter})
-    assert run_ingestion(tmp_path, source_ids=["jsearch"], adapters={"jsearch": Adapter}) == {}
-    assert "jsearch" in run_ingestion(
-        tmp_path, source_ids=["jsearch"], adapters={"jsearch": Adapter}, refresh_jsearch=True
-    )
-    history = tmp_path / "state/request-history"
-    history.mkdir(parents=True, exist_ok=True)
-    (history / f"{datetime.now(UTC):%Y-%m-%d}.jsonl").write_text(
-        "\n".join(json.dumps({"source_id": "jsearch"}) for _ in range(160)) + "\n"
-    )
-    assert (
-        run_ingestion(
-            tmp_path, source_ids=["jsearch"], adapters={"jsearch": Adapter}, refresh_jsearch=True
-        )
-        == {}
-    )
-
-
-def test_production_uses_configured_role_queries_with_shared_budget(tmp_path, monkeypatch):
-    monkeypatch.setenv("JSEARCH_API_KEY", "test-secret")
-    calls = []
-
-    def respond(request):
-        calls.append(request)
-        return httpx.Response(200, json={"status": "OK", "data": {"jobs": [record()]}})
-
-    adapter = GoogleJobsJSearchAdapter(httpx.Client(transport=httpx.MockTransport(respond)))
-    adapter.queries = ("obsolete query",)
-    run_ingestion(tmp_path, source_ids=["jsearch"], adapters={"jsearch": lambda: adapter})
-    config = yaml.safe_load(Path("config/sources.yaml").read_text())
-    policy = next(s for s in config["sources"] if s["id"] == "jsearch")["crawl"]
-    queries = queries_for_day(policy, (datetime.now(UTC) + timedelta(hours=3)).date())
-    assert [request.url.params["query"] for request in calls] == list(queries)
-    assert len(calls) <= 5
 
 
 def test_remote_rotation_covers_managers_engineers_and_data_without_extra_requests():
@@ -423,59 +282,6 @@ def test_linkedin_manager_queries_capture_roles_and_require_kenya_evidence(monke
     assert all(job.source_publisher == "LinkedIn" and job.country_code == "KE" for job in jobs)
     assert "product manager jobs in Kenya" in queries
     assert "project manager jobs in Kenya" in queries
-
-
-@pytest.mark.parametrize("empty", [False, True])
-def test_bounded_google_sample_preserves_accumulated_jobs_and_keeps_empty_guard(tmp_path, empty):
-    old_jobs = [
-        canonicalize_raw_job(
-            RawJob(
-                source_id="jsearch",
-                external_id=f"old-{i}",
-                title="Software Engineer",
-                location="Kenya",
-                source_url=f"https://example.com/old-{i}",
-                apply_url=f"https://example.com/old-{i}",
-            )
-        )
-        for i in range(3)
-    ]
-    (tmp_path / "canonical").mkdir()
-    (tmp_path / "canonical/jobs.json").write_text(
-        json.dumps({"jobs": [job.model_dump(mode="json") for job in old_jobs]})
-    )
-    (tmp_path / "state").mkdir()
-    (tmp_path / "state/source-baselines.json").write_text(json.dumps({"jsearch": [100] * 7}))
-    (tmp_path / "public").mkdir()
-    (tmp_path / "public/jobs.json").write_text(
-        json.dumps({"schema_version": 1, "jobs": [job.model_dump(mode="json") for job in old_jobs]})
-    )
-
-    class Adapter:
-        crawl_complete = True
-
-        def fetch(self):
-            return (
-                []
-                if empty
-                else [
-                    RawJob(
-                        source_id="jsearch",
-                        external_id="new-manager",
-                        title="Product Manager",
-                        location="Kenya",
-                        source_url="https://example.com/new-manager",
-                        apply_url="https://example.com/new-manager",
-                    )
-                ]
-            )
-
-    health = run_ingestion(tmp_path, source_ids=["jsearch"], adapters={"jsearch": Adapter})
-    assert health["jsearch"].status == ("PARTIAL" if empty else "SUCCESS")
-    assert not health["jsearch"].safe_to_process_absences
-    jobs = json.loads((tmp_path / "public/jobs.json").read_text())["jobs"]
-    assert {job.job_id for job in old_jobs} <= {job["job_id"] for job in jobs}
-    assert ("jsearch:new-manager" in {job["job_id"] for job in jobs}) == (not empty)
 
 
 def test_remote_africa_and_worldwide_results_keep_real_geography(monkeypatch):

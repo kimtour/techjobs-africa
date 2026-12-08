@@ -30,17 +30,13 @@ class _FailingAdapter:
 
 def test_approved_sources_exclude_discovery_and_disabled_sources():
     assert approved_source_ids() == [
-        "jsearch",
-        "expertini",
+        "ats-direct",
         "myjobmag",
         "corporate_staffing",
         "brightermonday",
         "fuzu",
         "openedcareer",
         "elevolt",
-        "camunda",
-        "blacksmith",
-        "sdg",
         "himalayas",
         "hiringcafe",
         "wellfound",
@@ -269,50 +265,6 @@ def test_supported_absence_requires_three_complete_crawls_and_never_counts_failu
     assert len(json.loads((tmp_path / "public/jobs.json").read_text())["jobs"]) == 9
 
 
-def test_http_metrics_are_persisted_per_source_without_descriptions(tmp_path):
-    import httpx
-
-    from ingest.adapters.employer_boards import AshbyEmployerAdapter
-
-    def handler(request):
-        return httpx.Response(
-            200,
-            json={
-                "jobs": [
-                    {
-                        "id": "x",
-                        "isListed": True,
-                        "title": "Software Engineer",
-                        "location": "Remote · Kenya",
-                        "isRemote": True,
-                        "jobUrl": "https://jobs.ashbyhq.com/camunda/x",
-                        "applyUrl": "https://jobs.ashbyhq.com/camunda/x",
-                        "descriptionHtml": "private description",
-                    }
-                ]
-            },
-        )
-
-    health = run_ingestion(
-        tmp_path,
-        source_ids=["camunda"],
-        adapters={
-            "camunda": lambda: AshbyEmployerAdapter(
-                "camunda", httpx.Client(transport=httpx.MockTransport(handler))
-            )
-        },
-    )
-    assert health["camunda"].pages_fetched == health["camunda"].requests_made == 1
-    assert health["camunda"].http_status_counts == {"200": 1}
-    run = json.loads((tmp_path / "state/last-run.json").read_text())
-    assert len(run["sources"]["camunda"]["requests"]) == 1
-    request_log = next((tmp_path / "state/request-history").glob("*.jsonl"))
-    assert json.loads(request_log.read_text())["source_id"] == "camunda"
-    assert "private description" not in str(list(tmp_path.rglob("*")))
-    for path in tmp_path.rglob("*.json*"):
-        assert "private description" not in path.read_text()
-
-
 def test_retired_bebee_removed_and_other_sources_preserved(tmp_path):
     from ingest.normalize.canonicalize import canonicalize_raw_job
 
@@ -333,44 +285,6 @@ def test_retired_bebee_removed_and_other_sources_preserved(tmp_path):
     assert jobs[0]["sources"] == ["elevolt"]
     assert "bebee" not in json.loads((tmp_path / "state/health.json").read_text())["sources"]
     assert "bebee" not in json.loads((tmp_path / "state/source-baselines.json").read_text())
-
-
-def test_paused_blocked_source_retains_records_without_requests_or_recurring_alert(tmp_path):
-    from ingest.normalize.canonicalize import canonicalize_raw_job
-
-    job = canonicalize_raw_job(
-        RawJob(
-            source_id="expertini",
-            external_id="old",
-            title="Software Engineer",
-            location="Kenya",
-            source_url="https://example.com/old",
-            apply_url="https://example.com/old",
-        )
-    )
-    (tmp_path / "canonical").mkdir()
-    (tmp_path / "canonical/jobs.json").write_text(
-        json.dumps({"jobs": [job.model_dump(mode="json")]})
-    )
-
-    def forbidden():
-        raise AssertionError("Paused blocked source must not be contacted")
-
-    health = run_ingestion(
-        tmp_path,
-        source_ids=["expertini", "elevolt"],
-        adapters={"expertini": forbidden, "elevolt": _SuccessfulAdapter},
-    )
-    assert "expertini" not in health
-    run = json.loads((tmp_path / "state/last-run.json").read_text())
-    assert not run["needs_attention"]
-    assert (
-        run["sources"]["expertini"]["health"]["stop_reason"]
-        == "access_blocked_pending_authorized_feed"
-    )
-    assert run["sources"]["expertini"]["retained_jobs"] == 1
-    ids = {j["job_id"] for j in json.loads((tmp_path / "public/jobs.json").read_text())["jobs"]}
-    assert "expertini:old" in ids
 
 
 def test_myjobmag_shared_advert_keeps_explicit_it_vacancy_and_checks_url():

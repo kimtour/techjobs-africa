@@ -12,7 +12,7 @@ async function verify() {
   const response = await fetch(`${origin}/`, { signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`TechKazi page returned HTTP ${response.status}`);
   const document = new JSDOM(await response.text()).window.document;
-  if (document.querySelector('[data-source="company_careers"], [data-source="ashby"], [data-source="jobicy"], [data-source="remoteok"], #direct-filter, #employer-filter, #sector-filter')) {
+  if (document.querySelector('[data-source="linkedin"], [data-source="company_careers"], [data-source="ashby"], [data-source="jobicy"], [data-source="remoteok"], #direct-filter, #employer-filter, #sector-filter')) {
     throw new Error("Retired feed panel or filters remain live");
   }
   if (document.querySelector('#hiringcafe-search, .external-search')
@@ -73,6 +73,11 @@ async function verify() {
     if (JSON.stringify(cards(h)) !== JSON.stringify(cards(expectedH))) {
       throw new Error("Live Himalayas identities/application links do not match the build");
     }
+  }
+  const atsCards = doc => [...doc.querySelectorAll('[data-source="ats-direct"] [data-job-id]')]
+    .map(card => [card.dataset.jobId, card.querySelector(".job-title")?.getAttribute("href")]);
+  if (JSON.stringify(atsCards(document)) !== JSON.stringify(atsCards(built))) {
+    throw new Error("ATS Direct live vacancy identities or links differ from the accepted build");
   }
   if (JSON.stringify(jobIds(document)) !== JSON.stringify(expectedIds)) {
     throw new Error("Live job identities do not match the accepted production build");

@@ -16,6 +16,7 @@ export type Job = {
   published_date: string | null;
   source_updated_at?: string | null;
   preferred_apply_url: string;
+  ats_posting?: { exact_apply_url: string; source_location: string; eligible_geography: string };
   sources: string[];
   source_publisher?: string | null;
   status: "ACTIVE" | "STALE" | "CLOSED" | "EXPIRED";
@@ -39,7 +40,7 @@ export const jobs = payload.jobs.filter(job => job.status === "ACTIVE")
 export const sourceOrder = [
   "myjobmag",
   "corporate_staffing",
-  "linkedin",
+  "ats-direct",
   "fuzu",
   "openedcareer",
   "brightermonday",
@@ -49,11 +50,11 @@ export const sourceOrder = [
   "wellfound",
 ];
 
-export const combinedSources = ["careerjet", "jsearch", "expertini", "camunda", "blacksmith", "sdg"];
 
 export const sourceName = (sourceId: string) =>
   ({
     all: "All Jobs",
+    "ats-direct": "ATS Direct",
     himalayas: "Himalayas",
     hiringcafe: "HiringCafe",
     wellfound: "Wellfound",
@@ -61,22 +62,15 @@ export const sourceName = (sourceId: string) =>
     corporate_staffing: "Corporate Staffing",
     elevolt: "Elevolt",
     fuzu: "Fuzu",
-    linkedin: "LinkedIn",
-    jsearch: "Google Jobs via JSearch",
-    expertini: "Expertini",
-    careerjet: "Careerjet",
     myjobmag: "MyJobMag",
     openedcareer: "OpenedCareer",
-    camunda: "Camunda careers",
-    blacksmith: "Blacksmith Agency careers",
-    sdg: "Social Discovery Group careers",
   })[sourceId] ?? sourceId;
 
 export const primarySource = (job: Job) =>
   sourceOrder.find((sourceId) => job.sources.includes(sourceId)) ?? job.sources[0];
 
 export const locationLabel = (job: Job) =>
-  [job.workplace_type, job.city, job.country || job.region].filter(Boolean).join(" · ") || "Location not listed";
+  [job.workplace_type, job.ats_posting?.source_location ?? job.city, job.ats_posting?.eligible_geography ?? (job.country || job.region)].filter(Boolean).join(" · ") || "Location not listed";
 
 export const companyLabel = (job: Job) => job.hiring_company || job.posting_company || "Company not listed";
 
@@ -108,14 +102,10 @@ export const newestFirst = (a: Job, b: Job) => {
   return timestamp(b) - timestamp(a) || a.job_id.localeCompare(b.job_id);
 };
 
-export const feedName = (sourceId: string) => sourceId === "linkedin" ? "Other/Google/Linkedin" : sourceName(sourceId);
+export const feedName = sourceName;
 
-export const sourceLabels = (job: Job) => job.sources.map((source) =>
-  source === "expertini"
-    ? (job.source_publisher === "Expertini RSS" ? "Expertini RSS" : "Expertini (title from listing link)")
-    : ["jsearch", "camunda", "blacksmith", "sdg"].includes(source) && job.source_publisher
-    ? (source === "jsearch" ? `${job.source_publisher} via Google Jobs / JSearch` : job.source_publisher)
-    : sourceName(source)
+export const sourceLabels = (job: Job) => job.sources.map(source =>
+  source === "ats-direct" && job.source_publisher ? job.source_publisher : sourceName(source)
 ).join(", ");
 
 export const checkedDateLabel = (value: string) => new Intl.DateTimeFormat("en-KE", {

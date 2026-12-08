@@ -4,12 +4,17 @@ from pathlib import Path
 import yaml
 
 
-def test_cloudflare_is_the_only_scheduler_and_workflows_do_not_overlap():
+def test_ats_cron_and_cloudflare_dispatch_share_pipeline_lock():
     # BaseLoader preserves the YAML key "on" (YAML 1.1 treats it as a boolean).
     workflow = yaml.load(
         Path(".github/workflows/ingest-and-build.yml").read_text(), Loader=yaml.BaseLoader
     )
-    assert "schedule" not in workflow["on"]
+    assert workflow["on"]["schedule"] == [{"cron": "31 0,6,12,18 * * *"}]
+    fetch = next(
+        step for step in workflow["jobs"]["ingest-and-build"]["steps"] if step.get("id") == "fetch"
+    )
+    assert "github.event_name == 'schedule' && 'ats-direct'" in fetch["env"]["FETCH_SOURCE"]
+    assert "--skip-ats-direct" in fetch["run"]
     assert "workflow_dispatch" in workflow["on"]
     worker = json.loads(Path("scheduler/wrangler.jsonc").read_text())
     assert worker["triggers"]["crons"] == ["* * * * *"]
@@ -23,7 +28,9 @@ def test_source_budgets_are_bounded():
     config = yaml.safe_load(Path("config/sources.yaml").read_text())
     enabled = set(approved_source_ids())
     for source in config["sources"]:
-        if source["id"] in enabled:
+        if source["id"] == "ats-direct":
+            assert source["interval_hours"] == 6
+        elif source["id"] in enabled:
             policy = source["crawl"]
             assert policy["max_pages"] > 0
             assert policy["max_requests_per_run"] >= policy["max_pages"]
@@ -89,7 +96,6 @@ def test_workflow_passes_selected_feed_sources_as_separate_arguments(tmp_path):
         "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"],
         "RECORDED_ARGS": str(recorded),
         "CANDIDATE_DIR": str(tmp_path / "candidate"),
-        "REFRESH_JSEARCH": "true",
     }
     for selected, expected in [
         (
@@ -110,5 +116,4 @@ def test_workflow_passes_selected_feed_sources_as_separate_arguments(tmp_path):
             "--output-dir",
             str(tmp_path / "candidate"),
             *expected,
-            "--refresh-jsearch",
         ]

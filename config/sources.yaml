@@ -1,9 +1,16 @@
 schema_version: 1
 
 sources:
+  - id: ats-direct
+    name: ATS Direct
+    enabled: true
+    method: official_public_ats_feeds
+    production_method: official_public_ats_feeds
+    interval_hours: 6
+    supports_absence_expiry: false
   - id: jsearch
     name: Google Jobs via JSearch
-    enabled: true
+    enabled: false
     supports_absence_expiry: false
     discovery_url: "https://www.openwebninja.com/api/jsearch"
     method: documented_jsearch_api
@@ -41,7 +48,7 @@ sources:
 
   - id: expertini
     name: Expertini Kenya
-    enabled: true
+    enabled: false
     fetch_paused_reason: access_blocked_pending_authorized_feed
     supports_absence_expiry: false
     discovery_url: "https://ke.expertini.com/jobs/feed.xml"
@@ -252,7 +259,7 @@ sources:
 
   - id: camunda
     name: Camunda careers
-    enabled: true
+    enabled: false
     supports_absence_expiry: false
     discovery_url: "https://jobs.ashbyhq.com/camunda"
     method: official_public_api
@@ -274,7 +281,7 @@ sources:
 
   - id: blacksmith
     name: Blacksmith Agency careers
-    enabled: true
+    enabled: false
     supports_absence_expiry: false
     discovery_url: "https://jobs.ashbyhq.com/Blacksmith%20Agency"
     method: official_public_api
@@ -296,7 +303,7 @@ sources:
 
   - id: sdg
     name: Social Discovery Group careers
-    enabled: true
+    enabled: false
     supports_absence_expiry: false
     discovery_url: "https://social-discovery-ventures.breezy.hr/"
     method: public_career_html_and_jobposting_jsonld

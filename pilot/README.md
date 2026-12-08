@@ -1,6 +1,6 @@
 # ATS Direct branch pilot
 
-Open the generated `.ats-pilot/preview.html` in a browser for the replacement view. The branch has no connection to the production scheduler, data repository or deployment. The existing group has presentation ID `linkedin` and combines Careerjet, JSearch, Expertini, Camunda, Blacksmith and Social Discovery Group. Some historical cards also have the literal LinkedIn source.
+Open the generated `.ats-pilot/preview.html` in a browser for the replacement view. The preview and local replay use independent state. See Production cutover below for the hosted path. The existing group has presentation ID `linkedin` and combines Careerjet, JSearch, Expertini, Camunda, Blacksmith and Social Discovery Group. Some historical cards also have the literal LinkedIn source.
 
 ## Local use
 
@@ -13,7 +13,7 @@ python3 -m venv .ats-pilot/venv
 test -s .ats-pilot/snapshot.html || curl --fail --location https://techkazi.pages.dev/ -o .ats-pilot/snapshot.html
 .ats-pilot/venv/bin/python -m pilot.refresh
 .ats-pilot/venv/bin/python -m pilot.replay
-.ats-pilot/venv/bin/python -m pytest pilot/test_ats_direct.py
+.ats-pilot/venv/bin/python -m pytest tests/adapters/test_ats_direct_boards.py
 open .ats-pilot/preview.html
 ```
 
@@ -21,9 +21,9 @@ The background command is suitable for a six-hour invocation after approval. The
 
 Workable directs partners to consume its compressed XML and preserve its vacancy links for attribution. Requests use gzip, the preview credits Workable, and URL normalization is used for matching only. [Workable XML feed guidance](https://help.workable.com/hc/en-us/articles/4420464031767-Utilizing-the-XML-job-feed) · [Job board terms](https://jobs.workable.com/terms)
 
-## 8 December 2026 decision report
+## 8 December 2026 pilot report
 
-**Keep the current production feed while evaluating ATS Direct.** The fixed public site contained 4,358 All Jobs cards. The proposed replacement contains 3,798. Of the old panel's 638 cards, 50 also occur by ID in a protected panel. Removing the other 588 and adding 28 ATS Direct cards produces a net reduction of 560. This arithmetic measures published coverage, not whether the 588 employers still accept applications.
+The fixed public site contained 4,358 All Jobs cards. The proposed replacement contains 3,798. Of the old panel's 638 cards, 50 also occur by ID in a protected panel. Removing the other 588 and adding 28 ATS Direct cards produces a net reduction of 560. This arithmetic measures published coverage, not whether the 588 employers still accept applications.
 
 | ATS | Fetched | Confirmed protected duplicates | Internal duplicates | Held for review | Unique publishable |
 |---|---:|---:|---:|---:|---:|
@@ -51,3 +51,9 @@ Reviewed records include ambiguous locations and potential matches to protected 
 **Protected snapshot.** The preview compared the ordered tuples of job ID, vacancy URL, title, employer and location before and after replacement for every card, including hidden pages. Counts were Corporate Staffing 1,694, Fuzu 406, BrighterMonday 251, Himalayas 275, Wellfound 44, MyJobMag 780, OpenedCareer 179, Elevolt 85 and HiringCafe 57. All matched. Snapshot SHA-256: `0a56b2bf9e77d63a25e49a5d051599209fc2f0277e6ff6c0a715ee6cf0d3dfce`.
 
 **Verification.** Complete board inputs replayed twice with stable job IDs and counts. Local report and preview replayed byte-for-byte. Pilot tests exercise eligibility, deadline and tracking URL handling, prior-state preservation on timeouts and truncated XML, the retry gate and complete-board absence. Repository Python tests, frontend tests, Astro check and build passed. Chrome verified ten visible initial pilot cards, loading ten more and finding the Nairobi hybrid example in both panels. A complete live Workable import remains outstanding. The first eligible retry is 9 December at 11:14:41 EAT. The complete compressed fixture passed, including exact preservation of the supplied job URL. The published Workable documentation describes partner use and attribution. It does not establish separate TechKazi-specific syndication terms.
+
+## Production cutover
+
+Production uses the approved board manifest through `python -m ingest.main --source ats-direct --output-dir CANDIDATE_DIR`. GitHub Actions schedules ATS Direct every six hours and uses the same private-state checkout, deployment verification and concurrency group as the nine existing feeds. The Cloudflare Worker continues to dispatch those feeds at their existing times. The private state holds board checkpoints and accepted metadata. Failed boards retain their last completed snapshots.
+
+The legacy group and its constituent sources are retired from production. Existing protected identities keep precedence. ATS candidates with ambiguous geography or a possible protected match are omitted from public data. The board manifest remains the production allowlist. The local discovery command can propose additions for review.

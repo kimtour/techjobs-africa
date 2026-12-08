@@ -4,9 +4,20 @@ RETIRED_FIELDS = {"employer_id", "employer_sectors", "direct_employer"}
 
 
 def is_retired_source(source: str) -> bool:
-    return source in {"bebee", "ashby", "verified_ats", "jobicy", "remoteok"} or source.startswith(
-        "employer_"
-    )
+    return source in {
+        "bebee",
+        "ashby",
+        "verified_ats",
+        "jobicy",
+        "remoteok",
+        "linkedin",
+        "jsearch",
+        "expertini",
+        "careerjet",
+        "camunda",
+        "blacksmith",
+        "sdg",
+    } or source.startswith("employer_")
 
 
 def retained_job(job: dict) -> dict | None:

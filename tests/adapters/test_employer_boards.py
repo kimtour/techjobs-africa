@@ -6,13 +6,12 @@ import pytest
 
 from ingest.adapters.employer_boards import (
     SDG_URL,
-    AshbyEmployerAdapter,
     SocialDiscoveryAdapter,
     parse_employer_ashby,
     parse_sdg_job,
 )
-from ingest.main import build_jobs, run_ingestion
-from ingest.models import EligibilityLevel, SourceHealthStatus
+from ingest.main import build_jobs
+from ingest.models import EligibilityLevel
 
 
 def fixture(source):
@@ -109,23 +108,3 @@ def test_sdg_card_duplicates_make_one_detail_request_and_keep_application_url():
     assert requested == [SDG_URL, url]
     assert len(jobs) == 1 and str(jobs[0].apply_url) == url
     assert adapter.crawl_complete
-
-
-def test_blocked_employer_refresh_retains_accepted_jobs(tmp_path):
-    adapter = AshbyEmployerAdapter(
-        "camunda",
-        httpx.Client(
-            transport=httpx.MockTransport(
-                lambda request: httpx.Response(200, json=fixture("camunda"))
-            )
-        ),
-    )
-    run_ingestion(tmp_path, source_ids=["camunda"], adapters={"camunda": lambda: adapter})
-    blocked = AshbyEmployerAdapter(
-        "camunda", httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(403)))
-    )
-    health = run_ingestion(tmp_path, source_ids=["camunda"], adapters={"camunda": lambda: blocked})
-    assert health["camunda"].status == SourceHealthStatus.BLOCKED
-    assert not health["camunda"].safe_to_process_absences
-    public = json.loads((tmp_path / "public/jobs.json").read_text())
-    assert len(public["jobs"]) == 1

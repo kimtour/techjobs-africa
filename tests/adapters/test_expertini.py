@@ -5,7 +5,6 @@ import httpx
 import pytest
 
 from ingest.adapters.expertini import ExpertiniSitemapAdapter, parse_listing_link
-from ingest.main import run_ingestion
 from ingest.normalize.canonicalize import canonicalize_raw_job
 
 HOST = "https://ke.expertini.com"
@@ -140,21 +139,6 @@ def test_malformed_challenge_or_foreign_index_never_reports_success(payload):
     assert not adapter.crawl_complete
 
 
-@pytest.mark.parametrize("code", [403, 429, 500])
-def test_blocked_refresh_preserves_prior_jobs(tmp_path, code):
-    old = canonicalize_raw_job(parse_listing_link(JOB))
-    (tmp_path / "canonical").mkdir()
-    (tmp_path / "canonical/jobs.json").write_text(
-        json.dumps({"jobs": [old.model_dump(mode="json")]})
-    )
-    adapter = ExpertiniSitemapAdapter(
-        httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(code)))
-    )
-    run_ingestion(tmp_path, source_ids=["expertini"], adapters={"expertini": lambda: adapter})
-    jobs = json.loads((tmp_path / "canonical/jobs.json").read_text())["jobs"]
-    assert jobs[0]["job_id"] == old.job_id and jobs[0]["status"] == "ACTIVE"
-
-
 def test_bounded_sitemap_window_is_partial():
     def respond(request):
         if request.url.path.endswith("feed.xml"):
@@ -212,40 +196,3 @@ def test_rss_ids_are_native_and_missing_or_bad_dates_stay_unknown(native_id):
     assert job.external_id == native_id
     assert job.company is None
     assert job.published_at is None
-
-
-def test_refresh_keeps_other_source_attributions_while_updating_real_metadata(
-    tmp_path, monkeypatch
-):
-    from pathlib import Path
-
-    import yaml
-
-    config = yaml.safe_load(Path("config/sources.yaml").read_text())
-    for source in config["sources"]:
-        source.pop("fetch_paused_reason", None)
-    config_path = tmp_path / "sources.yaml"
-    config_path.write_text(yaml.safe_dump(config))
-    monkeypatch.setattr("ingest.main.CONFIG_PATH", config_path)
-    old = canonicalize_raw_job(parse_listing_link(JOB))
-    old.sources = ["expertini", "jsearch"]
-    (tmp_path / "canonical").mkdir()
-    (tmp_path / "canonical/jobs.json").write_text(
-        json.dumps({"jobs": [old.model_dump(mode="json")]})
-    )
-
-    class Adapter:
-        crawl_complete = True
-
-        def fetch(self):
-            return [
-                parse_listing_link(
-                    JOB.replace("senior-backend-engineer", "principal-backend-engineer")
-                )
-            ]
-
-    run_ingestion(tmp_path, source_ids=["expertini"], adapters={"expertini": Adapter})
-    jobs = json.loads((tmp_path / "public/jobs.json").read_text())["jobs"]
-    assert jobs[0]["job_id"] == old.job_id
-    assert set(jobs[0]["sources"]) == {"expertini", "jsearch"}
-    assert jobs[0]["title"] == "Principal Backend Engineer"

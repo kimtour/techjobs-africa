@@ -224,12 +224,15 @@ def candidate(
 def workable(client):
     count = 0
     rows = []
+    stop_at = time.monotonic() + 300
     parser = etree.XMLPullParser(
         events=("end",), tag="job", resolve_entities=False, no_network=True
     )
     with client.stream("GET", WORKABLE, headers={"Accept-Encoding": "gzip"}) as r:
         r.raise_for_status()
         for chunk in r.iter_bytes(chunk_size=256 * 1024):
+            if time.monotonic() > stop_at:
+                raise TimeoutError("Workable XML stream exceeded five minutes")
             parser.feed(chunk)
             for _, el in parser.read_events():
                 count += 1
@@ -335,19 +338,20 @@ def save(path, data):
     tmp.replace(path)
 
 
-def refresh(ats, board, fetch):
+def refresh(ats, board, fetch, *, cache=None, first_allowed=0):
+    cache = CACHE if cache is None else cache
     if ats == "Workable":
         board = "global"
     key = hashlib.sha256(f"{ats}:{board}".encode()).hexdigest()[:16]
-    path = CACHE / f"{key}.json"
-    with (CACHE / f"{key}.lock").open("a+") as lock:
+    path = cache / f"{key}.json"
+    with (cache / f"{key}.lock").open("a+") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         state = json.loads(path.read_text()) if path.exists() else {}
         now = time.time()
-        if now < state.get("next", 0):
-            return state
+        if now < max(state.get("next", 0), first_allowed):
+            return state or {"status": "waiting"}
         state["next"] = now + (86400 if ats == "Workable" else 21600)
-        state.update(ats=ats, board=board, status="interrupted")
+        state.update(ats=ats, board=board, status="interrupted", attempt_at=now)
         save(path, state)
         try:
             count, rows = fetch()
@@ -356,16 +360,20 @@ def refresh(ats, board, fetch):
                 r["first_seen"] = first.get(r["id"], datetime.now(UTC).isoformat())
             state.update(count=count, rows=rows, status="complete")
         except Exception as exc:
-            state["status"] = str(exc)
+            state["status"] = type(exc).__name__
             if isinstance(exc, httpx.HTTPStatusError):
+                state["status"] = f"HTTP {exc.response.status_code}"
                 retry = exc.response.headers.get("Retry-After", "")
                 if retry:
-                    deadline = (
-                        now + int(retry)
-                        if retry.isdigit()
-                        else parsedate_to_datetime(retry).timestamp()
-                    )
-                    state["next"] = max(state["next"], deadline)
+                    try:
+                        deadline = (
+                            now + int(retry)
+                            if retry.isdigit()
+                            else parsedate_to_datetime(retry).timestamp()
+                        )
+                        state["next"] = max(state["next"], deadline)
+                    except (ValueError, TypeError, OverflowError):
+                        pass
         save(path, state)
         return state
 

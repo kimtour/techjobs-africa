@@ -9,18 +9,14 @@ on:
         required: false
         default: all
         type: string
-      refresh_jsearch:
-        description: Refresh changed Google queries today (still respects monthly quota)
-        required: false
-        default: false
-        type: boolean
       scheduler_slot:
         description: Cloudflare scheduler slot (leave empty for a manual fetch)
         required: false
         default: ''
         type: string
-  # Scheduled fetches are dispatched by the Cloudflare Worker; manual fetches
-  # remain available above. Do not enable native cron alongside the Worker.
+  # Existing feeds continue to use the Cloudflare Worker schedule.
+  schedule:
+    - cron: '31 0,6,12,18 * * *'
 
 permissions:
   contents: read
@@ -81,19 +77,18 @@ jobs:
         id: fetch
         if: steps.claim.outputs.proceed == 'true'
         env:
-          JSEARCH_API_KEY: ${{ secrets.JSEARCH_API_KEY }}
-          FETCH_SOURCE: ${{ inputs.source || 'all' }}
-          REFRESH_JSEARCH: ${{ inputs.refresh_jsearch || 'false' }}
+          FETCH_SOURCE: ${{ github.event_name == 'schedule' && 'ats-direct' || inputs.source || 'all' }}
+          SCHEDULER_SLOT: ${{ inputs.scheduler_slot }}
         run: |
-          REFRESH_ARGS=()
-          if [ "$REFRESH_JSEARCH" = "true" ]; then REFRESH_ARGS+=(--refresh-jsearch); fi
+          SCHEDULE_ARGS=()
+          if [ -n "$SCHEDULER_SLOT" ]; then SCHEDULE_ARGS+=(--skip-ats-direct); fi
           if [ "$FETCH_SOURCE" != "all" ]; then
             SOURCE_ARGS=()
             IFS=',' read -r -a SELECTED_SOURCES <<< "$FETCH_SOURCE"
             for SOURCE_ID in "${SELECTED_SOURCES[@]}"; do SOURCE_ARGS+=(--source "$SOURCE_ID"); done
-            python -u -m ingest.main --output-dir "$CANDIDATE_DIR" "${SOURCE_ARGS[@]}" "${REFRESH_ARGS[@]}"
+            python -u -m ingest.main --output-dir "$CANDIDATE_DIR" "${SOURCE_ARGS[@]}" "${SCHEDULE_ARGS[@]}"
           else
-            python -u -m ingest.main --output-dir "$CANDIDATE_DIR" "${REFRESH_ARGS[@]}"
+            python -u -m ingest.main --output-dir "$CANDIDATE_DIR" "${SCHEDULE_ARGS[@]}"
           fi
 
       - name: Set up Node

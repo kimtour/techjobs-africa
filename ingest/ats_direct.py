@@ -1,0 +1,93 @@
+"""Production ATS snapshots and protected-feed precedence."""
+
+import json
+import time
+from datetime import datetime
+from pathlib import Path
+
+import httpx
+
+from ingest.models import CanonicalJob
+from pilot.ats_direct import board_jobs, match_url, norm, refresh, workable
+from pilot.schema import canonical
+
+SOURCE = "ats-direct"
+# Preserve the once-a-day allowance across the local pilot and the first hosted run.
+WORKABLE_FIRST_ALLOWED = datetime.fromisoformat("2026-12-09T11:14:42+03:00").timestamp()
+
+
+def collect(state_dir: Path):
+    cache = state_dir / SOURCE
+    cache.mkdir(parents=True, exist_ok=True)
+    boards = json.loads(Path("pilot/boards.json").read_text())
+    states = []
+    start = time.time()
+    with httpx.Client(timeout=60, follow_redirects=True) as client:
+        for ats, entries in boards.items():
+            for board in entries:
+                states.append(
+                    refresh(ats, board, lambda: board_jobs(client, ats, board), cache=cache)
+                )
+        states.append(
+            refresh(
+                "Workable",
+                "global",
+                lambda: workable(client),
+                cache=cache,
+                first_allowed=WORKABLE_FIRST_ALLOWED,
+            )
+        )
+    attempted = [s for s in states if s.get("attempt_at", 0) >= start]
+    accepted = any(s.get("status") == "complete" for s in attempted or states)
+    failures = [
+        f"{s['ats']}/{s['board']}: {s['status']}" for s in attempted if s["status"] != "complete"
+    ]
+    candidates = {}
+    requisitions = {}
+    for state in states:
+        for row in state.get("rows", []):
+            if row["review"]:
+                continue
+            posting = canonical(row)
+            requisition = (norm(row["company"]), row.get("requisition"))
+            key = (
+                requisitions.get(requisition, posting.job_id) if requisition[1] else posting.job_id
+            )
+            if key in candidates:
+                prior = candidates[key].ats_posting
+                other = posting.ats_posting
+                prior.kenya_eligible |= other.kenya_eligible
+                prior.africa_remote_eligible |= other.africa_remote_eligible
+                for attr in ("source_location", "eligible_geography"):
+                    combined = "; ".join(
+                        dict.fromkeys([getattr(prior, attr), getattr(other, attr)])
+                    )
+                    setattr(prior, attr, combined)
+            else:
+                candidates[key] = posting
+            if requisition[1]:
+                requisitions[requisition] = key
+    return list(candidates.values()), accepted, failures, len(attempted)
+
+
+def suppress_overlaps(jobs: list[CanonicalJob]) -> list[CanonicalJob]:
+    """ATS never replaces a protected record or changes its fields."""
+
+    def identity(job):
+        return norm(job.hiring_company or job.posting_company or ""), norm(job.title)
+
+    protected = [job for job in jobs if SOURCE not in job.sources]
+    names = {identity(job) for job in protected}
+    urls = {match_url(str(job.preferred_apply_url)) for job in protected}
+    for job in jobs:
+        if SOURCE not in job.sources or not job.ats_posting:
+            continue
+        links = {
+            match_url(job.ats_posting.exact_apply_url),
+            match_url(str(job.ats_posting.original_url)),
+        }
+        if links & urls or identity(job) in names:
+            continue
+        urls.update(links)
+        protected.append(job)
+    return protected

@@ -12,7 +12,6 @@ import {
   feedName,
   sourceOrder,
   newestFirst,
-  combinedSources,
   checkedDateLabel,
 } from "../lib/jobs";
 
@@ -22,15 +21,15 @@ const categories = [...new Set(visibleJobs.map((job) => job.category).filter(Boo
 const orderedSources = [
   ...sourceOrder,
   ...[...new Set(visibleJobs.flatMap((job) => job.sources))].filter(
-    (sourceId) => !combinedSources.includes(sourceId) && !sourceOrder.includes(sourceId),
+    (sourceId) => !sourceOrder.includes(sourceId),
   ),
 ];
 const sourceGroups = orderedSources
   .map((sourceId) => ({
     sourceId,
-    jobs: visibleJobs.filter((job) => (job.sources.includes(sourceId) || (sourceId === "linkedin" && job.sources.some((source) => combinedSources.includes(source))))).sort(newestFirst),
+    jobs: visibleJobs.filter((job) => job.sources.includes(sourceId)).sort(newestFirst),
   }))
-  .filter((group) => group.jobs.length > 0 || ["linkedin", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId));
+  .filter((group) => group.jobs.length > 0 || ["ats-direct", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId));
 const sourceColumns: (typeof sourceGroups)[] = [[], []];
 const feedGroups = [
   { sourceId: "all", jobs: allJobs },
@@ -83,7 +82,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                     {group.sourceId === "wellfound" && <p class="source-provider">Tech jobs in Africa · <a href="https://wellfound.com/location/africa" rel="noreferrer" target="_blank">Source: Wellfound</a></p>}
                     {group.sourceId === "hiringcafe" && <p class="source-provider">Tech jobs in Kenya · Kenya and Africa remote · <a href="https://hiringcafe.com" rel="noreferrer" target="_blank">Source: HiringCafe</a></p>}
                     {group.sourceId === "himalayas" && <p class="source-provider">Kenya-compatible remote jobs · <a href="https://himalayas.app" rel="noreferrer" target="_blank">Source: Himalayas</a></p>}
-                    {group.sourceId === "linkedin" && <p class="source-provider">Kenya + Africa remote · Original publisher links</p>}
+                    {group.sourceId === "ats-direct" && <p class="source-provider">Employer listings from Ashby, Greenhouse and <a href="https://www.workable.com/" rel="noreferrer" target="_blank">Workable</a></p>}
                     <div class="source-periods" aria-label={`${feedName(group.sourceId)} listing period`}>
                       <button aria-pressed="true" data-period="latest" type="button">Latest</button>
                       <span aria-hidden="true">•</span>
@@ -120,7 +119,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                       <div>
                         {job.category && <p class="category">{job.category}</p>}
                         <h4>
-                          <a class="job-title" href={job.preferred_apply_url} rel="noreferrer" target="_blank">
+                          <a class="job-title" href={job.ats_posting?.exact_apply_url ?? job.preferred_apply_url} rel="noreferrer" target="_blank">
                             {job.title} <span aria-hidden="true">↗</span>
                           </a>
                         </h4>
@@ -133,7 +132,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                         </p>
                         {job.deadline_at && <p class="posted">{job.job_id.startsWith("himalayas:") ? "Listing expires" : "Closes"}: <time datetime={job.deadline_at}>{checkedDateLabel(job.deadline_at)}</time></p>}
                         {job.last_checked_at && <p class="posted">Last checked: <time datetime={job.last_checked_at}>{checkedDateLabel(job.last_checked_at)}</time></p>}
-                        {(["all", "linkedin", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "linkedin", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
+                        {(["all", "ats-direct", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "ats-direct", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
                       </div>
                     </li>
                   ))}
