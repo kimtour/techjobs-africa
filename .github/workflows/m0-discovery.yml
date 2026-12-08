@@ -6,6 +6,10 @@ on:
       ats_direct:
         type: boolean
         default: false
+      serpapi_dry_run:
+        description: Verify Google discovery with the SerpApi Free plan
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,13 +38,47 @@ jobs:
           python -m pip install -r requirements-m0.txt
 
       - name: Probe ATS Direct boards and robots
-        if: inputs.ats_direct
+        if: inputs.ats_direct && !inputs.serpapi_dry_run
         run: |
           pip install -r pilot/requirements.txt
           python -m pilot.probe
 
+      - name: Require SerpApi credential for the dry run
+        if: inputs.serpapi_dry_run
+        env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+        run: |
+          if [ -z "$SERPAPI_API_KEY" ]; then
+            echo "::error::Set the SERPAPI_API_KEY Actions secret for a SerpApi Free account."
+            exit 1
+          fi
+
+      - name: Read accepted jobs and Workable checkpoint
+        if: inputs.serpapi_dry_run
+        uses: ./.github/actions/checkout-data
+        with:
+          ssh-key: ${{ secrets.DATA_REPO_SSH_KEY }}
+          repository: ${{ vars.DATA_REPOSITORY || 'kimtour/techkazi-data' }}
+
+      - name: Verify seven-day Google discovery yield
+        if: inputs.serpapi_dry_run
+        env:
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+        run: |
+          pip install -r requirements-dev.txt
+          python -m pilot.search_discovery --data-dir .private-data \
+            --report "$RUNNER_TEMP/ats-search-report.json"
+
+      - name: Upload search discovery report
+        if: inputs.serpapi_dry_run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ats-search-report
+          path: ${{ runner.temp }}/ats-search-report.json
+          retention-days: 7
+
       - name: Run M0 discovery probe
-        if: "!inputs.ats_direct"
+        if: "!inputs.ats_direct && !inputs.serpapi_dry_run"
         env:
           CRAWLER_CONTACT_URL: ${{ vars.CRAWLER_CONTACT_URL }}
           CRAWLER_CONTACT_EMAIL: ${{ vars.CRAWLER_CONTACT_EMAIL }}
@@ -49,7 +87,7 @@ jobs:
           python ingest/m0_probe.py
 
       - name: Upload M0 results
-        if: "!inputs.ats_direct"
+        if: "!inputs.ats_direct && !inputs.serpapi_dry_run"
         uses: actions/upload-artifact@v4
         with:
           name: m0-discovery-results

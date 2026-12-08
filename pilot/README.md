@@ -57,3 +57,33 @@ Reviewed records include ambiguous locations and potential matches to protected 
 Production uses the approved board manifest through `python -m ingest.main --source ats-direct --output-dir CANDIDATE_DIR`. GitHub Actions schedules ATS Direct every six hours and uses the same private-state checkout, deployment verification and concurrency group as the nine existing feeds. The Cloudflare Worker continues to dispatch those feeds at their existing times. The private state holds board checkpoints and accepted metadata. Failed boards retain their last completed snapshots.
 
 The legacy group and its constituent sources are retired from production. Existing protected identities keep precedence. ATS candidates with ambiguous geography or a possible protected match are omitted from public data. The board manifest remains the production allowlist. The local discovery command can propose additions for review.
+
+## Google discovery dry run
+
+The discovery command searches Google through SerpApi and checks each result against
+the employer ATS. It verifies the exact posting, confirms location and technical
+category, and checks the ATS publication timestamp against the trailing seven days
+in the report. A Greenhouse update timestamp alone cannot qualify a posting.
+The report excludes matching posting IDs and URLs from the accepted TechKazi jobs.
+It also holds normalized employer/title matches out of the verified total.
+
+The command checks the account before searching and requires an active $0 Free plan.
+It sends six searches without pagination, two per ATS, and uses a 200-search cap
+against account usage for the billing month. Supply `SERPAPI_API_KEY` as an environment
+variable locally or as a GitHub Actions secret for the hosted run. The authenticated
+Account API confirms usage without consuming a search.
+
+Use an accepted TechKazi data checkout so the duplicate check covers all published
+jobs. The Workable verifier uses the existing private checkpoint from a completed
+download within the previous 24 hours. Workable leads remain pending when that
+checkpoint is unavailable. The discovery command does not request the XML feed.
+
+```sh
+python -m pilot.search_discovery --data-dir .private-data \
+  --report .ats-pilot/serpapi-report.json
+```
+
+The hosted equivalent is the existing M0 Source Discovery workflow with
+`serpapi_dry_run=true` on the discovery branch. The JSON report includes counts
+and direct ATS links, with separate and overlapping Kenya and Africa-remote
+totals. This workflow only reads accepted records and produces a report.
