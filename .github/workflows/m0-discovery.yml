@@ -2,6 +2,10 @@ name: M0 Source Discovery
 
 on:
   workflow_dispatch:
+    inputs:
+      ats_direct:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,7 +33,14 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements-m0.txt
 
+      - name: Probe ATS Direct boards and robots
+        if: inputs.ats_direct
+        run: |
+          pip install -r pilot/requirements.txt
+          python -m pilot.probe
+
       - name: Run M0 discovery probe
+        if: "!inputs.ats_direct"
         env:
           CRAWLER_CONTACT_URL: ${{ vars.CRAWLER_CONTACT_URL }}
           CRAWLER_CONTACT_EMAIL: ${{ vars.CRAWLER_CONTACT_EMAIL }}
@@ -38,6 +49,7 @@ jobs:
           python ingest/m0_probe.py
 
       - name: Upload M0 results
+        if: "!inputs.ats_direct"
         uses: actions/upload-artifact@v4
         with:
           name: m0-discovery-results
