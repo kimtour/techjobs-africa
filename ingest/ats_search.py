@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
-from ingest.ats_apify import CAPS, QUERY_REVISION, discover
+from ingest.ats_apify import CAPS, DATASCRAPERES, QUERY_REVISION, discover
 from pilot.ats_direct import save
 from pilot.search_discovery import DiscoveryError, load_workable, posting_key, verify
 
@@ -35,13 +35,9 @@ def collect_search(state_dir, baseline, client, now=None):
     )
     actors = tuple(CAPS) if attempt_due else ()
     if not actors and state.get("query_revision", 0) < QUERY_REVISION:
-        # An HTTP 400 at launch did not start or charge the Actor. Only retry
-        # those rejections when the query configuration has been corrected.
-        actors = tuple(
-            run["actor"]
-            for run in state.get("usage", {}).get("actors", [])
-            if run.get("http_status") == 400 and not run.get("run_id") and run.get("actor") in CAPS
-        )
+        # Refresh the revised supplemental search once without repeating
+        # the primary search already completed in this weekly window.
+        actors = (DATASCRAPERES,)
     workable_rows = load_workable(state_dir.parent, now)
     snapshot = None
     if workable_rows is not None:

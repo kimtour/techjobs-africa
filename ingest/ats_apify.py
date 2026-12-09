@@ -11,9 +11,11 @@ from pilot.search_hosts import SEARCH_SITES
 
 LOFOMACHINES = "lofomachines/google-serp-scraper"
 DATASCRAPERES = "datascraperes/google-serp-scraper"
-CAPS = {LOFOMACHINES: 0.35, DATASCRAPERES: 0.39}
+CAPS = {LOFOMACHINES: 0.35, DATASCRAPERES: 0.08}
 RESULT_LIMIT = 50
-QUERY_REVISION = 2
+QUERY_REVISION = 3
+DATA_QUERY_INDEXES = (1, 2, 3, 6)  # Greenhouse, Ashby, enterprise, and ICT in Kenya
+DATA_PAGE_LIMIT = 2
 QUERY_MAX_CHARS = 500
 PLATFORM_RESERVE = 0.15
 TERMINAL = {"SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"}
@@ -106,7 +108,7 @@ def actor_input(actor, queries):
     return {
         "queries": queries,
         "startPage": 1,
-        "endPage": RESULT_LIMIT // 10,
+        "endPage": DATA_PAGE_LIMIT,
         "country": "ke",
         "language": "en",
     }
@@ -130,14 +132,14 @@ def unpack(dataset, queries):
     }
 
 
-def run_actor(client, actor, queries):
+def run_actor(client, actor, queries, cap):
     summary = {"actor": actor}
     try:
         slug = actor.replace("/", "~")
         run = (
             client.post(
                 f"acts/{slug}/runs",
-                params={"maxTotalChargeUsd": CAPS[actor], "timeout": 270, "memory": 256},
+                params={"maxTotalChargeUsd": cap, "timeout": 270, "memory": 256},
                 json=actor_input(actor, queries),
             )
             .raise_for_status()
@@ -153,7 +155,10 @@ def run_actor(client, actor, queries):
                 .raise_for_status()
                 .json()["data"]
             )
-        summary.update(status=run["status"], usage_usd=run.get("usageTotalUsd"))
+        status = run["status"]
+        if status == "SUCCEEDED" and "time budget reached" in (run.get("statusMessage") or ""):
+            status = "partial_time_limit"
+        summary.update(status=status, usage_usd=run.get("usageTotalUsd"))
         dataset = (
             client.get(
                 f"datasets/{run['defaultDatasetId']}/items",
@@ -189,8 +194,14 @@ def discover(token, now, actors):
             raise DiscoveryError(
                 f"Apify free credits too low for a full refresh (${ceiling - before:.3f})"
             )
-        with ThreadPoolExecutor(max_workers=len(actors)) as pool:
-            pending = [pool.submit(run_actor, client, actor, queries) for actor in actors]
+        tasks = []
+        if LOFOMACHINES in actors:
+            tasks.append((LOFOMACHINES, queries, CAPS[LOFOMACHINES]))
+        if DATASCRAPERES in actors:
+            cap = CAPS[DATASCRAPERES] / len(DATA_QUERY_INDEXES)
+            tasks.extend((DATASCRAPERES, [queries[index]], cap) for index in DATA_QUERY_INDEXES)
+        with ThreadPoolExecutor(max_workers=len(tasks)) as pool:
+            pending = [pool.submit(run_actor, client, *task) for task in tasks]
             outcomes = [task.result() for task in pending]
         usage = {"queries": len(queries), "limit_per_query": RESULT_LIMIT}
         try:
@@ -202,4 +213,7 @@ def discover(token, now, actors):
                 credit_delta_usd=round(after - before, 6), remaining_usd=round(ceiling - after, 6)
             )
     usage["actors"] = [summary for summary, _ in outcomes]
-    return {summary["actor"]: hits for summary, hits in outcomes}, usage
+    actor_hits = defaultdict(set)
+    for summary, hits in outcomes:
+        actor_hits[summary["actor"]].update(hits)
+    return actor_hits, usage

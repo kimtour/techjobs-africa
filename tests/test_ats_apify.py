@@ -21,7 +21,7 @@ def test_kenya_queries_and_result_ceiling():
     assert sum("remote (" in query for query in queries) == 4
     assert all(query.endswith("after:2026-12-02") for query in queries)
     assert actor_input(LOFOMACHINES, queries)["maxItems"] == 50
-    assert actor_input(DATASCRAPERES, queries)["endPage"] == 5
+    assert actor_input(DATASCRAPERES, queries)["endPage"] == 2
     results = [
         {"query": queries[0], "page": 1, "position": rank, "url": f"https://example.com/{rank}"}
         for rank in range(60, 0, -1)
@@ -52,7 +52,7 @@ def test_apify_requires_the_free_plan_and_a_hard_limit():
             free_allowance(client)
 
 
-def test_query_revision_retries_only_rejected_launch(tmp_path, monkeypatch):
+def test_query_revision_retries_only_supplemental_search(tmp_path, monkeypatch):
     from datetime import timedelta
 
     from ingest import ats_search
