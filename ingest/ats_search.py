@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
-from ingest.ats_apify import discover
+from ingest.ats_apify import CAPS, QUERY_REVISION, discover
 from pilot.ats_direct import save
 from pilot.search_discovery import DiscoveryError, load_workable, posting_key, verify
 
@@ -33,6 +33,15 @@ def collect_search(state_dir, baseline, client, now=None):
     attempt_due = state.get("discovery") != "apify" or now.timestamp() >= state.get(
         "next_attempt", 0
     )
+    actors = tuple(CAPS) if attempt_due else ()
+    if not actors and state.get("query_revision", 0) < QUERY_REVISION:
+        # An HTTP 400 at launch did not start or charge the Actor. Only retry
+        # those rejections when the query configuration has been corrected.
+        actors = tuple(
+            run["actor"]
+            for run in state.get("usage", {}).get("actors", [])
+            if run.get("http_status") == 400 and not run.get("run_id") and run.get("actor") in CAPS
+        )
     workable_rows = load_workable(state_dir.parent, now)
     snapshot = None
     if workable_rows is not None:
@@ -40,19 +49,31 @@ def collect_search(state_dir, baseline, client, now=None):
         snapshot = json.loads((state_dir / "ats-direct" / f"{digest}.json").read_text())[
             "attempt_at"
         ]
-    if token and attempt_due and not leads:
+    if token and actors and not leads:
         # Persist the retry gate before sending queries. Account limits also apply
         # if this workflow is interrupted before candidate state can be persisted.
-        state.update(discovery="apify", next_attempt=(now + SEARCH_INTERVAL).timestamp())
+        state.update(discovery="apify", query_revision=QUERY_REVISION)
+        if attempt_due:
+            state["next_attempt"] = (now + SEARCH_INTERVAL).timestamp()
         save(path, state)
         try:
-            actor_hits, usage = discover(token, now)
+            actor_hits, usage = discover(token, now, actors)
             print(f"ATS Direct Apify usage: {json.dumps(usage)}", flush=True)
             hits = sorted(set().union(*actor_hits.values()))
             if hits:
-                state["workable_hits"] = [
-                    url for url in hits if (key := posting_key(url)) and key[0] == "Workable"
-                ]
+                workable_hits = [] if attempt_due else state.get("workable_hits", [])
+                state["workable_hits"] = list(
+                    dict.fromkeys(
+                        [
+                            *workable_hits,
+                            *(
+                                url
+                                for url in hits
+                                if (key := posting_key(url)) and key[0] == "Workable"
+                            ),
+                        ]
+                    )
+                )
             accepted = []
             report = verify(hits, baseline, client, workable_rows, now, accepted_rows=accepted)
             for row in accepted:
@@ -63,7 +84,6 @@ def collect_search(state_dir, baseline, client, now=None):
                     "verified_at": now.isoformat(),
                 }
             state.update(
-                next_attempt=(now + SEARCH_INTERVAL).timestamp(),
                 workable_snapshot=snapshot,
                 usage=usage,
             )

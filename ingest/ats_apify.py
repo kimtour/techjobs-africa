@@ -13,6 +13,8 @@ LOFOMACHINES = "lofomachines/google-serp-scraper"
 DATASCRAPERES = "datascraperes/google-serp-scraper"
 CAPS = {LOFOMACHINES: 0.35, DATASCRAPERES: 0.39}
 RESULT_LIMIT = 50
+QUERY_REVISION = 2
+QUERY_MAX_CHARS = 500
 PLATFORM_RESERVE = 0.15
 TERMINAL = {"SUCCEEDED", "FAILED", "ABORTED", "TIMED-OUT"}
 
@@ -59,13 +61,13 @@ def queries_for(now):
         (ASHBY, KENYA_LOCAL, CORE_ROLES),
         (ENTERPRISE, KENYA_LOCAL, CORE_ROLES),
         (TECH_ATS, KENYA_LOCAL, CORE_ROLES),
-        (LONG_TAIL, KENYA_LOCAL, CORE_ROLES),
+        (LONG_TAIL, "(Kenya OR Nairobi OR Mombasa)", "(developer OR data OR cybersecurity OR ICT)"),
         (WORKABLE + ENTERPRISE, KENYA_LOCAL, KENYA_SUPPORT),
         (ASHBY + GREENHOUSE + TECH_ATS, KENYA_LOCAL, KENYA_SUPPORT),
-        (WORKABLE, AFRICA_REMOTE, CORE_ROLES),
-        (ASHBY + GREENHOUSE, AFRICA_REMOTE, CORE_ROLES),
-        (TECH_ATS, AFRICA_REMOTE, CORE_ROLES),
-        (ENTERPRISE + LONG_TAIL, AFRICA_REMOTE, CORE_ROLES),
+        (WORKABLE + ENTERPRISE, AFRICA_REMOTE, CORE_ROLES),
+        (ASHBY + GREENHOUSE + LONG_TAIL[2:5], AFRICA_REMOTE, CORE_ROLES),
+        (TECH_ATS + LONG_TAIL[5:7], AFRICA_REMOTE, CORE_ROLES),
+        (LONG_TAIL[:2] + LONG_TAIL[7:], AFRICA_REMOTE, CORE_ROLES),
     ]
     for providers, scope, roles in searches:
         domains = [d for provider in providers for d in SEARCH_SITES[provider]]
@@ -173,20 +175,22 @@ def run_actor(client, actor, queries):
         return summary, set()
 
 
-def discover(token, now):
+def discover(token, now, actors):
     queries = list(queries_for(now))
+    if any(len(query) > QUERY_MAX_CHARS for query in queries):
+        raise DiscoveryError("An ATS search query exceeds the provider input limit")
     with httpx.Client(
         base_url="https://api.apify.com/v2/",
         timeout=60,
         headers={"Authorization": f"Bearer {token}"},
     ) as client:
         ceiling, before = free_allowance(client)
-        if ceiling - before < sum(CAPS.values()) + PLATFORM_RESERVE:
+        if ceiling - before < sum(CAPS[actor] for actor in actors) + PLATFORM_RESERVE:
             raise DiscoveryError(
                 f"Apify free credits too low for a full refresh (${ceiling - before:.3f})"
             )
-        with ThreadPoolExecutor(max_workers=len(CAPS)) as pool:
-            pending = [pool.submit(run_actor, client, actor, queries) for actor in CAPS]
+        with ThreadPoolExecutor(max_workers=len(actors)) as pool:
+            pending = [pool.submit(run_actor, client, actor, queries) for actor in actors]
             outcomes = [task.result() for task in pending]
         usage = {"queries": len(queries), "limit_per_query": RESULT_LIMIT}
         try:
