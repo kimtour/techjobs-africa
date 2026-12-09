@@ -7,8 +7,9 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 
+from ingest.ats_apify import discover
 from pilot.ats_direct import save
-from pilot.search_discovery import DiscoveryError, load_workable, posting_key, search, verify
+from pilot.search_discovery import DiscoveryError, load_workable, posting_key, verify
 
 SEARCH_INTERVAL = timedelta(days=7)
 
@@ -16,7 +17,7 @@ SEARCH_INTERVAL = timedelta(days=7)
 def collect_search(state_dir, baseline, client, now=None):
     """Reuse verified records during cooldown and retry Workable leads when available."""
     now = now or datetime.now(UTC)
-    token = os.environ.get("SERPAPI_API_KEY", "").strip()
+    token = os.environ.get("APIFY_TOKEN", "").strip()
     leads = os.environ.get("ATS_DIRECT_LEADS", "").split()
     if len(leads) > 50 or any(posting_key(url) is None for url in leads):
         raise ValueError("Supply up to 50 supported ATS posting URLs")
@@ -29,7 +30,9 @@ def collect_search(state_dir, baseline, client, now=None):
         if datetime.fromisoformat(row["verified_at"]) > valid_after
     }
     rows = dict(previous)
-    attempt_due = now.timestamp() >= state.get("next_attempt", 0)
+    attempt_due = state.get("discovery") != "apify" or now.timestamp() >= state.get(
+        "next_attempt", 0
+    )
     workable_rows = load_workable(state_dir.parent, now)
     snapshot = None
     if workable_rows is not None:
@@ -40,13 +43,16 @@ def collect_search(state_dir, baseline, client, now=None):
     if token and attempt_due and not leads:
         # Persist the retry gate before sending queries. Account limits also apply
         # if this workflow is interrupted before candidate state can be persisted.
-        state["next_attempt"] = (now + timedelta(days=1)).timestamp()
+        state.update(discovery="apify", next_attempt=(now + SEARCH_INTERVAL).timestamp())
         save(path, state)
         try:
-            hits, usage = search(client, token)
-            state["workable_hits"] = [
-                url for url in hits if (key := posting_key(url)) and key[0] == "Workable"
-            ]
+            actor_hits, usage = discover(token, now)
+            print(f"ATS Direct Apify usage: {json.dumps(usage)}", flush=True)
+            hits = sorted(set().union(*actor_hits.values()))
+            if hits:
+                state["workable_hits"] = [
+                    url for url in hits if (key := posting_key(url)) and key[0] == "Workable"
+                ]
             accepted = []
             report = verify(hits, baseline, client, workable_rows, now, accepted_rows=accepted)
             for row in accepted:
@@ -61,22 +67,29 @@ def collect_search(state_dir, baseline, client, now=None):
                 workable_snapshot=snapshot,
                 usage=usage,
             )
-            counts = {
-                ats: counts["unique_verified"]
-                for ats, counts in report["by_provider"].items()
-                if counts["unique_verified"]
-            }
+            current_ids = {job["job_id"] for job in baseline}
+            new = [
+                job
+                for job in report["jobs"]
+                if f"ats-direct:{job['id']}" not in current_ids and job["id"] not in previous
+            ]
             print(
-                f"ATS Direct search: {usage['queries']} queries, "
-                f"{usage['account_usage_delta']} free credits used, "
-                f"{usage['free_searches_remaining']} remaining, verified {counts}",
+                "ATS Direct Apify verification: "
+                + json.dumps(
+                    {
+                        "window_start": report["window_start"],
+                        "window_end": report["window_end"],
+                        "verified": report["unique_verified"],
+                        "by_provider": {k: v for k, v in report["by_provider"].items() if v},
+                        "jobs": new,
+                    }
+                ),
                 flush=True,
             )
-        except (DiscoveryError, httpx.HTTPError, ValueError, KeyError, TypeError, SyntaxError):
-            print(
-                "ATS Direct search could not complete. Recent verified results retained.",
-                flush=True,
-            )
+        except DiscoveryError as exc:
+            print(f"ATS Direct Apify skipped: {exc}", flush=True)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, SyntaxError) as exc:
+            print(f"ATS Direct Apify could not complete ({type(exc).__name__}).", flush=True)
     elif not leads and workable_rows is not None and snapshot != state.get("workable_snapshot"):
         accepted = []
         verify(

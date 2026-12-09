@@ -82,7 +82,7 @@ jobs:
         id: fetch
         if: steps.claim.outputs.proceed == 'true'
         env:
-          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
+          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
           ATS_DIRECT_LEADS: ${{ inputs.ats_direct_leads }}
           FETCH_SOURCE: ${{ github.event_name == 'schedule' && 'ats-direct' || inputs.source || 'all' }}
           SCHEDULER_SLOT: ${{ inputs.scheduler_slot }}
