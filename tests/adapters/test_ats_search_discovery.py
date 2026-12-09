@@ -182,20 +182,26 @@ def test_production_discovery_reuses_verified_result_during_cooldown(tmp_path, m
 
     from ingest import ats_search
 
-    monkeypatch.setenv("SERPAPI_API_KEY", "test-key")
+    monkeypatch.setenv("APIFY_TOKEN", "test-key")
     monkeypatch.setattr(
         ats_search,
-        "search",
+        "discover",
         lambda *_: (
-            [ASHBY],
-            {"queries": 40, "account_usage_delta": 0, "free_searches_remaining": 204},
+            {"actor-a": {ASHBY}, "actor-b": {ASHBY}},
+            {"queries": 12, "credit_delta_usd": 0.1, "remaining_usd": 4.8},
         ),
     )
 
     def fake_verify(hits, baseline, client, workable, now, *, accepted_rows):
         assert hits == [ASHBY]
         accepted_rows.append({"id": "Ashby:example:1", "published": NOW.isoformat()})
-        return {"by_provider": {"Ashby": {"unique_verified": 1}}}
+        return {
+            "by_provider": {"Ashby": {"unique_verified": 1}},
+            "window_start": (NOW - timedelta(days=7)).isoformat(),
+            "window_end": NOW.isoformat(),
+            "unique_verified": 1,
+            "jobs": [{"id": "Ashby:example:1"}],
+        }
 
     monkeypatch.setattr(ats_search, "verify", fake_verify)
     rows = ats_search.collect_search(tmp_path, [], None, NOW)
@@ -204,6 +210,6 @@ def test_production_discovery_reuses_verified_result_during_cooldown(tmp_path, m
     def unexpected(*args, **kwargs):
         pytest.fail("Second refresh within the week should use cached search results")
 
-    monkeypatch.setattr(ats_search, "search", unexpected)
+    monkeypatch.setattr(ats_search, "discover", unexpected)
     monkeypatch.setattr(ats_search, "verify", unexpected)
     assert ats_search.collect_search(tmp_path, [], None, NOW + timedelta(hours=6)) == rows
