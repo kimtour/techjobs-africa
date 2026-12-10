@@ -21,6 +21,7 @@ from ingest.adapters.elevolt import ElevoltAdapter
 from ingest.adapters.fuzu import FuzuAdapter
 from ingest.adapters.himalayas import HimalayasAdapter
 from ingest.adapters.hiringcafe import HiringCafeAdapter
+from ingest.adapters.kenya_moja import KenyaMojaAdapter
 from ingest.adapters.myjobmag import MyJobMagAdapter
 from ingest.adapters.openedcareer import OpenedCareerAdapter
 from ingest.adapters.wellfound import OUT_OF_SCOPE_JOB_IDS, WellfoundAdapter
@@ -50,6 +51,7 @@ ADAPTERS: Mapping[str, AdapterFactory] = {
     "wellfound": WellfoundAdapter,
     "brightermonday": BrighterMondayAdapter,
     "corporate_staffing": CorporateStaffingAdapter,
+    "kenya_moja": KenyaMojaAdapter,
     "elevolt": ElevoltAdapter,
     "fuzu": FuzuAdapter,
     "myjobmag": MyJobMagAdapter,
@@ -551,7 +553,9 @@ def run_ingestion(
         )
     jobs = [
         job.model_copy(update={"status": JobStatus.EXPIRED})
-        if job.job_id.startswith("himalayas:") and job.deadline_at and job.deadline_at <= started
+        if job.job_id.startswith(("himalayas:", "kenya_moja:"))
+        and job.deadline_at
+        and job.deadline_at <= started
         else job
         for job in jobs_by_id.values()
     ]

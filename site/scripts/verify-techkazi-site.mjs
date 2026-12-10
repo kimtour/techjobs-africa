@@ -62,6 +62,32 @@ async function verify() {
       if (!card.dataset.category) throw new Error(`${source} contains an uncategorized listing`);
     }
   }
+  const verifyKenyaMoja = doc => {
+    const panel = doc.querySelector('[data-source="kenya_moja"]');
+    const corporate = doc.querySelector('[data-source="corporate_staffing"]');
+    if (panel?.querySelector('h3')?.textContent.trim() !== 'Kenya Moja'
+      || (corporate && Number(panel.style.order) !== Number(corporate.style.order) + 1)) {
+      throw new Error('Kenya Moja must appear immediately after Corporate Staffing');
+    }
+    const all = new Map([...doc.querySelectorAll('[data-source="all"] [data-job-id]')]
+      .map(card => [card.dataset.vacancyId || card.dataset.jobId, card]));
+    return [...panel.querySelectorAll('[data-job-id]')].map(card => {
+      const copy = all.get(card.dataset.vacancyId || card.dataset.jobId);
+      if (!copy?.querySelector('.source')?.textContent.includes('Kenya Moja')) {
+        throw new Error(`All Jobs is missing Kenya Moja attribution for ${card.dataset.jobId}`);
+      }
+      return [card.dataset.jobId, card.querySelector('.job-title')?.getAttribute('href')];
+    }).sort();
+  };
+  if (built.querySelector('[data-source="kenya_moja"]')) {
+    if (document.querySelector('[data-source="kenya_moja"] .source-provider a')?.href
+      !== 'https://www.kenyamoja.com/jobs') {
+      throw new Error('Kenya Moja source link is missing');
+    }
+    if (JSON.stringify(verifyKenyaMoja(document)) !== JSON.stringify(verifyKenyaMoja(built))) {
+      throw new Error('Live Kenya Moja jobs or application links differ from the accepted build');
+    }
+  }
   const h = document.querySelector('[data-source="himalayas"]');
   const expectedH = built.querySelector('[data-source="himalayas"]');
   if (expectedH && (!h || h.querySelector('.source-provider a')?.href !== 'https://himalayas.app/')) {

@@ -14,6 +14,15 @@ Environment: local
 - **MyJobMag:** approved by the source owner for minimal, attributed link-out aggregation through its advertised detailed XML feed. Do not persist descriptions.
 - **Corporate Staffing:** approved by the source owner for fair-use, attributed access through its public WordPress jobs API. Do not persist descriptions.
 
+### Kenya Moja
+
+On 10 December 2026 the user reported verbal authorization from Kenya Moja's
+partnership manager. TechKaziBot received HTTP 200 for the jobs index, ICT
+listing, pagination and individual vacancies. The public robots rules allow
+the jobs pages. The adapter takes a bounded sample from the general and ICT
+indexes, keeps technical roles, and uses vacancy pages for dates and application
+destinations. Only attributed listing metadata is exported.
+
 ### Newly approved source routes
 
 - **OpenedCareer:** its public WordPress API exposes `https://openedcareer.com/wp-json/wp/v2/job_listing`, with stable IDs, dates, titles, and original listing links.

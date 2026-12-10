@@ -18,19 +18,14 @@ roles found on BrighterMonday's Engineering & Technology and Software & Data pag
 
 ## Implementation contract
 
-- Feed order updated on 23 November 2026: All Jobs, MyJobMag,
-  Corporate Staffing, Other/Google/Linkedin, Fuzu, OpenedCareer, BrighterMonday, Elevolt, Himalayas, Jobicy, Remote OK.
-  Desktop reads left to right across the two columns; mobile uses this sequence
-  in one column. All Jobs contains each active, unrestricted job once, newest first,
-  and displays its source. It shares the independent period and pagination controls.
-  Global result counts count unique jobs across matching feeds.
-- Other/Google/Linkedin is fourth, after Corporate Staffing and before Fuzu.
-  It combines Kenya and Africa/worldwide remote Google Jobs discoveries, previously accepted LinkedIn jobs,
-  direct Expertini sitemap listings, verified public Camunda/Blacksmith/SDG remote career postings,
-  and Careerjet if that provider is activated. Each job retains its true publisher
-  label and original application destination. Jobs also appear in All Jobs;
-  source feeds include every job attributed to that source even when cross-listed.
-  Mobile keeps the same feed sequence. An empty LinkedIn feed retains its controls.
+- Feed order is All Jobs, MyJobMag, Corporate Staffing, Kenya Moja, ATS Direct,
+  Fuzu, OpenedCareer, BrighterMonday, Elevolt, Himalayas, HiringCafe, Wellfound.
+  Desktop reads left to right across the two columns. Mobile uses this sequence
+  in one column.
+- All Jobs contains each active, unrestricted vacancy once, newest first, and
+  displays its source attribution. Source feeds retain cross-listed jobs.
+  Global result counts use unique vacancies. Kenya Moja links to its source and
+  keeps its header and period controls when empty.
 - Keep source colors, collapsing to one column
   on narrow screens. Each body is 26rem high (24rem on mobile), independent of
   result count. Headers and status lines are outside the scrolling body.

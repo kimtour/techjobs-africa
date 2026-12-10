@@ -40,6 +40,7 @@ export const jobs = payload.jobs.filter(job => job.status === "ACTIVE")
 export const sourceOrder = [
   "myjobmag",
   "corporate_staffing",
+  "kenya_moja",
   "ats-direct",
   "fuzu",
   "openedcareer",
@@ -60,6 +61,7 @@ export const sourceName = (sourceId: string) =>
     wellfound: "Wellfound",
     brightermonday: "BrighterMonday",
     corporate_staffing: "Corporate Staffing",
+    kenya_moja: "Kenya Moja",
     elevolt: "Elevolt",
     fuzu: "Fuzu",
     myjobmag: "MyJobMag",

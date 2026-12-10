@@ -5,7 +5,7 @@ export const isRetiredSource = source => ['bebee', 'ashby', 'verified_ats', 'job
 
 /** @param {import('./jobs').Job} job */
 export function listingExpiresAt(job) {
-  if (job.job_id.startsWith('himalayas:')) return job.deadline_at;
+  if (job.job_id.startsWith('himalayas:') || job.job_id.startsWith('kenya_moja:')) return job.deadline_at;
 }
 
 /** @param {import('./jobs').Job} job */
