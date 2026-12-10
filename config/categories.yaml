@@ -572,8 +572,8 @@ context_rules:
   category: Networking
   title_pattern: '\b(?:engineer service delivery|service delivery engineer|NPO engineer|NI intern engineer|area manager maintenance|change control coordinator|digital VAS|internet installers?|technical support consultant.{0,15}networking)\b'
   required_evidence:
-  - '\b(routing and switching|SDWAN|FTTB|FTTG|network planning|radio network|routers?|network troubleshooting|network equipment|TCP/IP|DNS|fiber|fibre|MPLS|RAN|5G)\b'
-  - '\b(network|telecommunications|internet|fiber|fibre|radio|RAN|5G)\b'
+  - '\b(routing and switching|SDWAN|FTTB|FTTG|network planning|radio network|routers?|network troubleshooting|network equipment|networking protocols|TCP/IP|DNS|fiber|fibre|MPLS|RAN|5G)\b'
+  - '\b(networks?|networking|telecommunications|internet|fiber|fibre|radio|RAN|5G)\b'
 - key: digital_product_support
   category: Application Support
   title_pattern: '\b(?:product analyst|product operations associate)\b'
@@ -594,16 +594,16 @@ context_rules:
   - '\b(troubleshooting|incident management|technical support)\b'
 - key: software_application_development
   category: Software Engineering
-  title_pattern: '\b(?:technical manager|associate principal engineer|automation engineer|senior quality engineer|technical lead|technical team lead|engineer manager|application engineer|integrations? engineer|graduate trainee programme.engineering|IOH platform team engineer|web manager|web & digital experience manager|systems automation intern)\b'
+  title_pattern: '\b(?:technical manager|associate principal engineer|automation engineer|senior quality engineer|technical lead|technical team lead|engineer manager|application engineer|integrations? engineer|graduate trainee programme.engineering|business solutions[ -]+senior associate|IOH platform team engineer|web manager|web & digital experience manager|systems automation intern)\b'
   required_evidence:
   - '\b(software|SaaS|Python|JavaScript|TypeScript|WordPress|HTML|CSS)\b'
-  - '\b(develop(?:ment|ing)?|debug(?:ging)?|deploy(?:ment|ing)?|automated test(?:s|ing)|test automation|Playwright|Selenium|Cypress)\b'
+  - '\b(develop(?:ment|ing)?|debug(?:ging)?|deploy(?:ment|ing)?|build and test SaaS platform features|automated test(?:s|ing)|test automation|Playwright|Selenium|Cypress)\b'
 - key: enterprise_systems_support
   category: Application Support
-  title_pattern: '\b(?:group systems manager|systems lead|systems officer|information management assistant|PRIME system advisor|technical field support|infrastructure manager|DMS super user|monitoring center analyst|tech hub manager|technical (?:customer )?support|technical service specialist|technical assurance specialist|e-commerce solution support|digital support|customer support & system training specialist|graduate trainee programme.customer support)\b'
+  title_pattern: '\b(?:group systems manager|systems lead|systems officer|information management assistant|PRIME system advisor|technical field support|infrastructure manager|DMS super user|monitoring center analyst|tech hub manager|technical (?:customer )?support|technical service specialist|technical assurance specialist|e-commerce solution support|digital support|customer support & system training specialist|graduate trainee programme.customer support|tech role for persons with disabilit(?:y|ies))\b'
   required_evidence:
   - '\b(ERP|Microsoft 365|IT infrastructure|software|business applications|hardware|vehicle tracking)\b'
-  - '\b(troubleshoot(?:ing)?|configuration|technical support|system maintenance|systems support|IT support|deployment|software testing|system testing)\b'
+  - '\b(troubleshoot(?:ing)?|configuration|technical support|system maintenance|systems support|IT support|deployment|software testing|system testing|maintain existing software systems)\b'
 - key: technical_engineering_management
   category: Technology Leadership
   title_pattern: '\btechnical manager\b'
@@ -633,7 +633,7 @@ context_rules:
   title_pattern: '\b(?:intelligence and automation lead|automations? expert)\b'
   required_evidence:
   - '\b(Python|RPA|machine learning|AI|Power Automate|n8n|webhooks?)\b'
-  - '\b(automation|workflow|engineering)\b'
+  - '\b(automations?|workflows?|engineering)\b'
 - key: technical_documentation
   category: Technical Support
   title_pattern: '\btechnical (?:author|writer)\b'

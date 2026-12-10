@@ -131,6 +131,31 @@ def test_streamed_card_fragments_are_parsed_without_running_the_page_script():
             "Write technical specifications for engineering and own release readiness.",
             "Technical Product",
         ),
+        (
+            "Technical Support Consultant, Networking",
+            "Provide technical support for networking protocols and interpret system logs.",
+            "Networking",
+        ),
+        (
+            "Graduate Trainee Programme-Engineering",
+            "Build and test SaaS platform features alongside application engineers.",
+            "Software Engineering",
+        ),
+        (
+            "Operations Superstar / ClickUp Automations Expert",
+            "Build complex automations and webhooks. Connect systems using n8n.",
+            "AI / Machine Learning",
+        ),
+        (
+            "Tech Role For Persons with Disability",
+            "Maintain existing software systems and improve IT infrastructure.",
+            "Application Support",
+        ),
+        (
+            "Business Solutions- Senior Associate",
+            "Develop enterprise applications using .NET and Python.",
+            "Software Engineering",
+        ),
     ],
 )
 def test_ambiguous_roles_require_technical_duties(title, description, category):
