@@ -149,8 +149,8 @@ sources:
     timezone: Africa/Nairobi
     crawl:
       max_pages: 15
-      target_jobs: 150
-      max_requests_per_run: 167
+      target_jobs: 185
+      max_requests_per_run: 202
       request_delay_ms: 1500
       timeout_seconds: 15
       retry_delays_seconds: []

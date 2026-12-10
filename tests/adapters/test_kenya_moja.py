@@ -25,15 +25,23 @@ def listing(title, slug, next_page=""):
     )
 
 
-def detail(title="Software Engineer", *, deadline="2026-12-10", apply="https://employer.test/1"):
+def detail(
+    title="Software Engineer",
+    *,
+    deadline="2026-12-10",
+    apply="https://employer.test/1",
+    description="Production line and food sanitation inspections.",
+    **structured_fields,
+):
     posting = {
         "@type": "JobPosting",
         "url": VACANCY,
         "title": title,
-        "description": "Production line and food sanitation inspections.",
+        "description": description,
         "datePosted": "2026-12-09T12:45:00+03:00",
         "validThrough": deadline,
         "jobLocation": {"address": {"addressLocality": "Meru", "addressCountry": "KE"}},
+        **structured_fields,
     }
     return (
         f'<script type="application/ld+json">{json.dumps(posting)}</script>'
@@ -103,3 +111,65 @@ def test_streamed_card_fragments_are_parsed_without_running_the_page_script():
     incomplete = '<li data-testid="job-row"><h3><template id="P:1"></template></h3></li>'
     with pytest.raises(ValueError, match="did not render"):
         _parse_listing(incomplete, LISTING_URL)
+
+
+@pytest.mark.parametrize(
+    ("title", "description", "category"),
+    [
+        (
+            "Solutions Design Analyst M/F",
+            "Document functional specifications for WMS and test inventory integrations.",
+            "ERP / Enterprise Systems",
+        ),
+        (
+            "Data & Digitization Lead",
+            "Build analytics dashboards and put digital solutions into production.",
+            "Technology Leadership",
+        ),
+        (
+            "Director, Projects & Programmes  - Technology & Innovation",
+            "Write technical specifications for engineering and own release readiness.",
+            "Technical Product",
+        ),
+    ],
+)
+def test_ambiguous_roles_require_technical_duties(title, description, category):
+    assert _parse_listing(listing(title, "role-101"), LISTING_URL) == ([VACANCY], None)
+    assert _parse_job(detail(title), VACANCY, now=NOW) is None
+    raw = _parse_job(detail(title, description=description), VACANCY, now=NOW)
+    assert raw is not None
+    [job] = build_jobs([raw])
+    assert job.title == " ".join(title.split())
+    assert job.category == category
+    assert job.category_source == "description_rule"
+    assert "description" not in raw.model_dump()
+
+
+def test_remote_description_match_uses_structured_applicant_locations():
+    kwargs = {
+        "title": "Director, Projects & Programmes - Technology & Innovation",
+        "description": "Write technical specifications and plan user acceptance testing.",
+        "jobLocationType": "TELECOMMUTE",
+        "jobLocation": {"address": {"addressLocality": "Lagos, Nigeria"}},
+    }
+
+    assert (
+        _parse_job(
+            detail(**kwargs, applicantLocationRequirements={"name": "United States"}),
+            VACANCY,
+            now=NOW,
+        )
+        is None
+    )
+    raw = _parse_job(
+        detail(**kwargs, applicantLocationRequirements=[{"name": "Kenya"}]),
+        VACANCY,
+        now=NOW,
+    )
+    assert raw is not None
+    [job] = build_jobs([raw])
+    assert (job.country, job.workplace_type, job.eligibility_level) == (
+        "Kenya",
+        "Remote",
+        "CONFIRMED",
+    )

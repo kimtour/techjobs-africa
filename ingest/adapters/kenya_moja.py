@@ -11,9 +11,16 @@ from zoneinfo import ZoneInfo
 import httpx
 from lxml import html
 
-from ingest.classify.tech import classification_title, classify_technology_title
+from ingest.classify.eligibility import classify_eligibility
+from ingest.classify.evidence import description_technical_context
+from ingest.classify.tech import (
+    classification_title,
+    classify_technology_title,
+    has_non_technical_exclusion,
+    needs_detail_technical_context,
+)
 from ingest.m0_probe import CONTACT_EMAIL, CONTACT_URL, HEADERS
-from ingest.models import RawJob
+from ingest.models import EligibilityLevel, RawJob
 
 SOURCE_ID = "kenya_moja"
 LISTING_URL = "https://www.kenyamoja.com/jobs"
@@ -70,7 +77,10 @@ def _parse_listing(page_html: str, page_url: str) -> tuple[list[str], str | None
             raise ValueError("Kenya Moja listing contains an invalid job row")
         valid_rows += 1
         company = row.xpath('normalize-space(.//a[starts-with(@href, "/companies/")])')
-        if classify_technology_title(classification_title(title, company)).category:
+        role = classification_title(title, company)
+        if classify_technology_title(role).category or (
+            not has_non_technical_exclusion(role) and needs_detail_technical_context(role)
+        ):
             candidates.append(job_url)
 
     if rows and not valid_rows:
@@ -106,9 +116,13 @@ def _parse_job(page_html: str, job_url: str, *, now: datetime) -> RawJob | None:
 
     if _job_url(posting["url"]) != job_url:
         raise ValueError("Kenya Moja vacancy identity does not match the requested listing")
-    title = posting["title"].strip()
+    title = " ".join(posting["title"].split())
     company = (posting.get("hiringOrganization") or {}).get("name")
-    category = classify_technology_title(classification_title(title, company)).category
+    role = classification_title(title, company)
+    category = classify_technology_title(role).category
+    context = None if category else description_technical_context(role, posting.get("description"))
+    if not category and not context:
+        return None
     if category == "QA / Testing" and not SOFTWARE_QA.search(
         f"{title} {posting.get('description', '')}"
     ):
@@ -124,6 +138,25 @@ def _parse_job(page_html: str, job_url: str, *, now: datetime) -> RawJob | None:
             if (part := address.get(field))
         )
     )
+    remote = posting.get("jobLocationType") == "TELECOMMUTE"
+    if remote:
+        applicants = posting.get("applicantLocationRequirements")
+        if isinstance(applicants, dict):
+            applicants = [applicants]
+        if eligible := [
+            item["name"]
+            for item in applicants or []
+            if isinstance(item, dict) and isinstance(item.get("name"), str)
+        ]:
+            location = ["Kenya" if name == "KE" else name for name in eligible]
+
+    location_text = ", ".join(location)[:2000] or None
+    if context and classify_eligibility(location=location_text, title=title).level not in {
+        EligibilityLevel.CONFIRMED,
+        EligibilityLevel.LIKELY,
+    }:
+        return None
+
     posted = posting["datePosted"]
     posted_at = datetime.fromisoformat(posted) if len(posted) > 10 else None
     if posted_at and posted_at.tzinfo is None:
@@ -160,8 +193,9 @@ def _parse_job(page_html: str, job_url: str, *, now: datetime) -> RawJob | None:
         external_id=job_url.rsplit("/", 1)[-1],
         title=title[:300],
         company=company[:300] if company else None,
-        location=", ".join(location)[:2000] or None,
-        workplace_type="Remote" if posting.get("jobLocationType") == "TELECOMMUTE" else None,
+        location=location_text,
+        workplace_type="Remote" if remote else None,
+        technical_context=context,
         source_url=job_url,
         apply_url=apply_url,
         published_at=posted_at,
@@ -183,7 +217,7 @@ class KenyaMojaAdapter:
         headers = {**HEADERS, "User-Agent": f"TechKaziBot/0.1 (+{contact})"}
         self._client = client or httpx.Client(headers=headers)
         self.max_pages = 15
-        self.target_jobs = 150
+        self.target_jobs = 185
         self.crawl_complete = False
 
     def fetch(self) -> list[RawJob]:

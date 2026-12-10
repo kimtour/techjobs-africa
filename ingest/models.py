@@ -75,6 +75,14 @@ class RawJob(BaseModel):
             "intelligent_workflow_automation",
             "technical_documentation",
             "technology_training",
+            "data_and_digital_transformation",
+            "technical_programme_delivery",
+            "technical_solutions_design",
+            "digital_business_requirements",
+            "technical_data_systems_governance",
+            "ict_vacancy_leadership",
+            "enterprise_technology_product",
+            "data_quality_engineering",
         ]
         | None
     ) = Field(default=None, exclude=True)

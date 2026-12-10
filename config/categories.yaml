@@ -9,6 +9,8 @@ categories:
   title: Software Engineering
   keywords:
   - software engineer
+  - microservices engineer
+  - performance engineer open source
   - software developer
   - product engineer (ai
   - backend engineer
@@ -57,6 +59,7 @@ categories:
   title_patterns:
   - '^(?:(?:senior|junior|lead|principal|staff|mid[- ]level|mid)\s+)?(?:developer|programmer)(?:\s|$)'
   - '\b(?:fullstack|application|integrations?|python|java|javascript|typescript|PHP|React|Angular|Vue|Django|Flutter|Ruby|Rails|Golang|Rust|blockchain|Unity|Fineract|Base24|ServiceNow|CRM)\b.{0,35}\bdevelopers?\b'
+  - '\bsotware developer\b'
   - '\bWordPress\b.{0,30}\b(?:developer|engineer|expert|administrator)\b'
   - '\b(?:Python|Java|TypeScript|JavaScript|Ruby|Golang|Rust)\b.{0,25}\bengineer\b'
 - key: ai-machine-learning
@@ -67,6 +70,8 @@ categories:
   - ai automation engineer
   - ai prompt engineer
   - machine learning engineer
+  - mlops field engineer
+  - generative ai screening model
   - machine learning expert
   - machine learning specialist
   - ml engineer
@@ -173,6 +178,7 @@ categories:
   title: Cybersecurity
   keywords:
   - cybersecurity
+  - quantum cryptography
   - security engineer
   - cyber engineer
   - information security
@@ -219,6 +225,7 @@ categories:
   - erp support
   - systems support analyst
   - systems software analyst
+  - systems support and maintenance
   - endpoint support
   - end user support
   - it applications
@@ -248,6 +255,7 @@ categories:
   - it officer
   - it specialist
   - application development
+  - intern system development
   - information communication technology
   - information and communication technologies
   - it analyst
@@ -328,6 +336,9 @@ categories:
   - network & infrastructure
   - network and infrastructure
   - network and service operations
+  - network and platform assurance
+  - internet technician
+  - internet technicians
   - networking & infrastructure
   - sd-wan
   - infrastructure & networking
@@ -416,6 +427,8 @@ categories:
   - solutions and business architecture
   - enterprise architecture
   - solution architecture
+  title_patterns:
+  - '\bengineer\b.{0,60}\bstrategy and architecture\b.{0,40}\bdigital platforms\b'
 - key: technical-support
   title: Technical Support
   keywords:
@@ -437,6 +450,8 @@ categories:
   - ui designer
   - ux designer
   - ui/ux designer
+  - ui ux and digital designer
+  - website designer
   - product designer
   - ux researcher
   - user interface
@@ -465,6 +480,8 @@ categories:
   - product owner
   - head of product
   - api & developer market place lead
+  - technical product & solutions lead
+  - product lead apps
 - key: technology-leadership
   title: Technology Leadership
   keywords:
@@ -472,6 +489,7 @@ categories:
   - cto
   - vp engineering
   - head of engineering
+  - head of workplace engineering
   - "head: platform engineering"
   - head of platform engineering
   - engineering manager
@@ -552,16 +570,16 @@ context_rules:
   - '\b(application development|backend development|developing REST APIs)\b'
 - key: network_service_delivery
   category: Networking
-  title_pattern: '\b(?:engineer service delivery|service delivery engineer|NPO engineer|NI intern engineer|area manager maintenance|change control coordinator|digital VAS)\b'
+  title_pattern: '\b(?:engineer service delivery|service delivery engineer|NPO engineer|NI intern engineer|area manager maintenance|change control coordinator|digital VAS|internet installers?|technical support consultant.{0,15}networking)\b'
   required_evidence:
-  - '\b(routing and switching|SDWAN|FTTB|FTTG|network planning|radio network|fiber|fibre|MPLS|RAN|5G)\b'
-  - '\b(network|telecommunications|fiber|fibre|radio|RAN|5G)\b'
+  - '\b(routing and switching|SDWAN|FTTB|FTTG|network planning|radio network|routers?|network troubleshooting|network equipment|TCP/IP|DNS|fiber|fibre|MPLS|RAN|5G)\b'
+  - '\b(network|telecommunications|internet|fiber|fibre|radio|RAN|5G)\b'
 - key: digital_product_support
   category: Application Support
-  title_pattern: '\bproduct analyst\b'
+  title_pattern: '\b(?:product analyst|product operations associate)\b'
   required_evidence:
-  - '\b(platform testing|platform health|bug triage|resolving bugs)\b'
-  - '\b(digital product|live systems|software|engineering QA)\b'
+  - '\b(platform testing|platform health|bug triage|resolving bugs|root cause analysis)\b'
+  - '\b(digital product|live systems|software|engineering QA|configuration requests)\b'
 - key: payments_platform_product
   category: Technical Product
   title_pattern: '\bhead of payments and platform\b'
@@ -576,15 +594,15 @@ context_rules:
   - '\b(troubleshooting|incident management|technical support)\b'
 - key: software_application_development
   category: Software Engineering
-  title_pattern: '\b(?:technical manager|associate principal engineer|automation engineer|senior quality engineer|technical lead|technical team lead|engineer manager|application engineer|integrations? engineer|IOH platform team engineer|web manager|web & digital experience manager|systems automation intern)\b'
+  title_pattern: '\b(?:technical manager|associate principal engineer|automation engineer|senior quality engineer|technical lead|technical team lead|engineer manager|application engineer|integrations? engineer|graduate trainee programme.engineering|IOH platform team engineer|web manager|web & digital experience manager|systems automation intern)\b'
   required_evidence:
   - '\b(software|SaaS|Python|JavaScript|TypeScript|WordPress|HTML|CSS)\b'
   - '\b(develop(?:ment|ing)?|debug(?:ging)?|deploy(?:ment|ing)?|automated test(?:s|ing)|test automation|Playwright|Selenium|Cypress)\b'
 - key: enterprise_systems_support
   category: Application Support
-  title_pattern: '\b(?:group systems manager|systems lead|systems officer|information management assistant|PRIME system advisor|technical field support|infrastructure manager|DMS super user|monitoring center analyst|tech hub manager|technical (?:customer )?support|technical service specialist|technical assurance specialist|e-commerce solution support|digital support)\b'
+  title_pattern: '\b(?:group systems manager|systems lead|systems officer|information management assistant|PRIME system advisor|technical field support|infrastructure manager|DMS super user|monitoring center analyst|tech hub manager|technical (?:customer )?support|technical service specialist|technical assurance specialist|e-commerce solution support|digital support|customer support & system training specialist|graduate trainee programme.customer support)\b'
   required_evidence:
-  - '\b(ERP|Microsoft 365|IT infrastructure|software|business applications|hardware)\b'
+  - '\b(ERP|Microsoft 365|IT infrastructure|software|business applications|hardware|vehicle tracking)\b'
   - '\b(troubleshoot(?:ing)?|configuration|technical support|system maintenance|systems support|IT support|deployment|software testing|system testing)\b'
 - key: technical_engineering_management
   category: Technology Leadership
@@ -594,16 +612,16 @@ context_rules:
   - '\bAPI\b'
 - key: technical_data_analysis
   category: Data Science
-  title_pattern: '\b(?:data (?:officer|manager|specialist|assistant|associate|coordinator|supervisor|management|quality manager|systems)|clinical data|business analyst|analyst master data)\b'
+  title_pattern: '\b(?:data (?:officer|manager|specialist|assistant|associate|coordinator|supervisor|management|quality manager|systems)|clinical data|business analyst|analyst master data|process analyst)\b'
   required_evidence:
   - '\b(SQL|Python|Power\s?BI|Tableau|R programming|GIS)\b'
   - '\b(database|pipeline|dashboard|analytics|data analysis|data quality)\b'
 - key: business_systems_analysis
   category: ERP / Enterprise Systems
-  title_pattern: '\b(?:digital solutions analyst|business analyst|agile team coach|digital channels|digital development|service operations|devices and innovation|technical sales consultant|technical solutions & presales consultant)\b'
+  title_pattern: '\b(?:digital solutions analyst|solutions design analyst|business analyst|agile team coach|digital channels|digital development|service operations|devices and innovation|technical sales consultant|technical solutions & presales consultant)\b'
   required_evidence:
-  - '\b(API|SQL|ERP|software|SDLC|system integration)\b'
-  - '\b(requirements|configuration|integration|software development|process automation)\b'
+  - '\b(API|SQL|ERP|WMS|warehouse management systems?|software|SDLC|system integration)\b'
+  - '\b(requirements|functional specifications|configuration|integration|software development|process automation)\b'
 - key: digital_experience_design
   category: UI / UX
   title_pattern: '\b(?:service designer|design operations lead|design specialist|content designer|instructional designer|learning experience designer|multimedia specialist)\b'
@@ -612,9 +630,9 @@ context_rules:
   - '\b(digital product|software|web|mobile|prototype|interaction|user research)\b'
 - key: intelligent_workflow_automation
   category: AI / Machine Learning
-  title_pattern: '\bintelligence and automation lead\b'
+  title_pattern: '\b(?:intelligence and automation lead|automations? expert)\b'
   required_evidence:
-  - '\b(Python|RPA|machine learning|AI|Power Automate)\b'
+  - '\b(Python|RPA|machine learning|AI|Power Automate|n8n|webhooks?)\b'
   - '\b(automation|workflow|engineering)\b'
 - key: technical_documentation
   category: Technical Support
@@ -628,3 +646,54 @@ context_rules:
   required_evidence:
   - '\b(Python|JavaScript|Linux|cloud|cybersecurity|programming|software development|computer applications)\b'
   - '\b(teach(?:ing)?|train(?:ing)?|curriculum|curricula|instructor|facilitator)\b'
+- key: data_and_digital_transformation
+  category: Technology Leadership
+  title_pattern: '\bdata\s*(?:&|and)\s*digiti[zs]ation\s+lead\b'
+  required_evidence:
+  - '\b(dashboards?|data governance|data analytics)\b'
+  - '\b(digital solutions|automation|digital transformation)\b'
+- key: technical_programme_delivery
+  category: Technical Product
+  title_pattern: '\b(?:director|lead|head|manager)\b.{0,40}\b(?:projects?|programmes?|programs?)\b.{0,45}\b(?:technology|digital|software)\b'
+  required_evidence:
+  - '\b(technical specifications|technical requirements|software requirements)\b'
+  - '\b(engineering|release readiness|user acceptance testing)\b'
+- key: technical_solutions_design
+  category: Solutions Architecture
+  title_pattern: '\b(?:solutions engineer|pre[- ]?sales (?:engineer|technician))\b'
+  required_evidence:
+  - '\b(networking|ICT infrastructure|software|API|cloud|security systems?|security solutions)\b'
+  - '\b(proof of concept|POC|technical design specifications|design ICT infrastructure|technical (?:training|proposals))\b'
+- key: digital_business_requirements
+  category: ERP / Enterprise Systems
+  title_pattern: '\bbusiness analyst\b'
+  required_evidence:
+  - '\b(digital solutions?|business applications?|software)\b'
+  - '\b(business requirements|functional specifications)\b'
+  - '\b(test cases|user acceptance testing|system testing)\b'
+- key: technical_data_systems_governance
+  category: ERP / Enterprise Systems
+  title_pattern: '\b(?:revenue operations manager|(?:global )?data coordinator)\b'
+  required_evidence:
+  - '\b(CRM software|SAP|data pipelines?|data collection systems?)\b'
+  - '\b(administer|automations?|data validation|data quality|data accuracy)\b'
+- key: ict_vacancy_leadership
+  category: Technology Leadership
+  title_pattern: '^job vacancy\b'
+  required_evidence:
+  - '\bICT policies and strategies\b'
+  - '\bICT hardware and software infrastructure\b'
+  - '\b(?:manage ICT risks|supervise ICT staff)\b'
+- key: enterprise_technology_product
+  category: Technical Product
+  title_pattern: '\bhead of products?\s*(?:&|and)\s*solutions\b'
+  required_evidence:
+  - '\b(product strategy|product roadmaps?|roadmap)\b'
+  - '\b(telecommunications|ICT|enterprise software)\b'
+  - '\b(engineering|technical teams?)\b'
+- key: data_quality_engineering
+  category: Data Engineering
+  title_pattern: '\bhead of (?:field )?data quality\b'
+  required_evidence:
+  - '\b(data quality architecture|validation pipelines?|data pipelines?)\b'
+  - '\b(record linkage|deduplication|data validation|data quality standards)\b'

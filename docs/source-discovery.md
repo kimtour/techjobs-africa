@@ -21,8 +21,9 @@ partnership manager. TechKaziBot received HTTP 200 for the jobs index, ICT
 listing, pagination and individual vacancies. The public robots rules allow
 the jobs pages. The adapter follows up to 15 ICT pages and checks two recent
 general pages for technical jobs listed under other industries. It checks up to
-150 individual vacancies for dates and application destinations. Only attributed
-listing metadata is exported.
+185 individual vacancies for dates and application destinations. For ambiguous
+titles, classification also checks the vacancy’s own duties using the shared
+technical evidence rules. Only attributed listing metadata is exported.
 
 ### Newly approved source routes
 
