@@ -148,13 +148,13 @@ sources:
     interval_hours: 6
     timezone: Africa/Nairobi
     crawl:
-      max_pages: 2
-      target_jobs: 20
-      max_requests_per_run: 24
+      max_pages: 15
+      target_jobs: 150
+      max_requests_per_run: 167
       request_delay_ms: 1500
       timeout_seconds: 15
       retry_delays_seconds: []
-      complete_when: bounded_listing_and_vacancy_window_fetched
+      complete_when: ict_pagination_end_or_page_limit_and_bounded_vacancy_checks
     legal:
       robots_checked: true
       tos_checked: true

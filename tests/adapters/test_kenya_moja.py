@@ -4,7 +4,13 @@ from datetime import date, datetime
 import httpx
 import pytest
 
-from ingest.adapters.kenya_moja import LISTING_URL, NAIROBI, KenyaMojaAdapter, _parse_job
+from ingest.adapters.kenya_moja import (
+    LISTING_URL,
+    NAIROBI,
+    KenyaMojaAdapter,
+    _parse_job,
+    _parse_listing,
+)
 from ingest.main import build_jobs
 
 VACANCY = f"{LISTING_URL}/role-101"
@@ -38,8 +44,12 @@ def detail(title="Software Engineer", *, deadline="2026-12-10", apply="https://e
 def test_bounded_fetch_follows_pagination_checks_titles_and_de_duplicates_links():
     responses = {
         "/jobs": listing("Software Engineer", "role-101", "/jobs?page=2"),
-        "/jobs?page=2": listing("Marketing Assistant", "role-102"),
-        "/jobs?industry=ict": listing("Software Engineer", "role-101"),
+        "/jobs?page=2": listing("Marketing Assistant", "role-102", "/jobs?page=3"),
+        "/jobs?industry=ict": listing("Sales Assistant", "role-103", "/jobs?industry=ict&page=2"),
+        "/jobs?industry=ict&page=2": listing(
+            "Software Engineer", "role-101", "/jobs?industry=ict&page=3"
+        ),
+        "/jobs?industry=ict&page=3": listing("Software Engineer", "role-101"),
         "/jobs/role-101": detail(deadline=None),
     }
     calls = []
@@ -80,3 +90,16 @@ def test_denied_details_cannot_claim_a_complete_crawl():
         with pytest.raises(httpx.HTTPStatusError, match="403"):
             adapter.fetch()
     assert not adapter.crawl_complete
+
+
+def test_streamed_card_fragments_are_parsed_without_running_the_page_script():
+    markup = """
+      <li data-testid="job-row"><div><h3><template id="P:4"></template></h3></div></li>
+      <div hidden id="S:4"><a href="/jobs/role-101">Software Engineer</a></div>
+      <script>$RS("S:4","P:4")</script>
+    """
+    assert _parse_listing(markup, LISTING_URL) == ([VACANCY], None)
+
+    incomplete = '<li data-testid="job-row"><h3><template id="P:1"></template></h3></li>'
+    with pytest.raises(ValueError, match="did not render"):
+        _parse_listing(incomplete, LISTING_URL)

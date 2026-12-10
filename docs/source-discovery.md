@@ -19,9 +19,10 @@ Environment: local
 On 10 December 2026 the user reported verbal authorization from Kenya Moja's
 partnership manager. TechKaziBot received HTTP 200 for the jobs index, ICT
 listing, pagination and individual vacancies. The public robots rules allow
-the jobs pages. The adapter takes a bounded sample from the general and ICT
-indexes, keeps technical roles, and uses vacancy pages for dates and application
-destinations. Only attributed listing metadata is exported.
+the jobs pages. The adapter follows up to 15 ICT pages and checks two recent
+general pages for technical jobs listed under other industries. It checks up to
+150 individual vacancies for dates and application destinations. Only attributed
+listing metadata is exported.
 
 ### Newly approved source routes
 

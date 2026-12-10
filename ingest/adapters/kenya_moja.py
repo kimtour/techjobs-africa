@@ -17,6 +17,8 @@ from ingest.models import RawJob
 
 SOURCE_ID = "kenya_moja"
 LISTING_URL = "https://www.kenyamoja.com/jobs"
+GENERAL_PAGE_LIMIT = 2
+STREAM_SEGMENT = re.compile(r'\$RS\("(S:[\da-f]+)","(P:[\da-f]+)"\)')
 NAIROBI = ZoneInfo("Africa/Nairobi")
 SOFTWARE_QA = re.compile(
     r"\b(?:software|web application|mobile application|SDET|selenium|playwright|cypress|"
@@ -42,19 +44,37 @@ def _job_url(value: str) -> str | None:
 def _parse_listing(page_html: str, page_url: str) -> tuple[list[str], str | None]:
     tree = html.fromstring(page_html)
     rows = tree.xpath('//li[@data-testid="job-row"]')
+    if tree.xpath('//li[@data-testid="job-row"]//template'):
+        # The server can stream a card's title and employer as separate HTML fragments.
+        # Attach only the fragments explicitly paired with placeholders in the response.
+        for script in tree.xpath("//script/text()"):
+            for segment_id, placeholder_id in STREAM_SEGMENT.findall(script):
+                segment = tree.get_element_by_id(segment_id, None)
+                placeholder = tree.get_element_by_id(placeholder_id, None)
+                if segment is not None and placeholder is not None:
+                    for element in list(segment):
+                        placeholder.addprevious(element)
+                    placeholder.getparent().remove(placeholder)
     if not rows and not tree.xpath('//h2[normalize-space()="There are no open jobs right now"]'):
         raise ValueError("Kenya Moja listing has no job rows or empty-state marker")
 
     candidates = []
+    valid_rows = 0
     for row in rows:
         title = row.xpath("normalize-space(h3/a | div/h3/a)")
         href = row.xpath("string(h3/a/@href | div/h3/a/@href)")
         job_url = _job_url(href)
         if not title or not job_url:
+            if row.xpath(".//template"):
+                continue
             raise ValueError("Kenya Moja listing contains an invalid job row")
+        valid_rows += 1
         company = row.xpath('normalize-space(.//a[starts-with(@href, "/companies/")])')
         if classify_technology_title(classification_title(title, company)).category:
             candidates.append(job_url)
+
+    if rows and not valid_rows:
+        raise ValueError("Kenya Moja listing did not render any complete job rows")
 
     next_link = tree.xpath('string(//a[@rel="next"]/@href)')
     if not next_link:
@@ -162,16 +182,18 @@ class KenyaMojaAdapter:
         contact = CONTACT_URL or CONTACT_EMAIL or "https://techkazi.pages.dev/"
         headers = {**HEADERS, "User-Agent": f"TechKaziBot/0.1 (+{contact})"}
         self._client = client or httpx.Client(headers=headers)
-        self.max_pages = 2
-        self.target_jobs = 20
+        self.max_pages = 15
+        self.target_jobs = 150
         self.crawl_complete = False
 
     def fetch(self) -> list[RawJob]:
         self.crawl_complete = False
         candidates: dict[str, None] = {}
-        for first_page in (LISTING_URL, f"{LISTING_URL}?industry=ict"):
-            page = first_page
-            for _ in range(self.max_pages):
+        for page, page_limit in (
+            (LISTING_URL, GENERAL_PAGE_LIMIT),
+            (f"{LISTING_URL}?industry=ict", self.max_pages),
+        ):
+            for _ in range(page_limit):
                 response = self._client.get(page)
                 response.raise_for_status()
                 links, page = _parse_listing(response.text, page)
