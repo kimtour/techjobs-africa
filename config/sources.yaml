@@ -1,13 +1,6 @@
 schema_version: 1
 
 sources:
-  - id: ats-direct
-    name: ATS Direct
-    enabled: true
-    method: official_public_ats_feeds
-    production_method: official_public_ats_feeds
-    interval_hours: 6
-    supports_absence_expiry: false
   - id: jsearch
     name: Google Jobs via JSearch
     enabled: false

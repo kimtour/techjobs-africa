@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { JSDOM } from 'jsdom';
 import { retainedJob } from '../src/lib/retired-sources.js';
 
-for (const retired of ['employer_old', 'ashby']) {
+for (const retired of ['employer_old', 'ashby', 'ats-direct']) {
   test(`old ${retired} listings stay retired while cross-listed provider jobs survive`, () => {
     const job = (job_id, sources) => ({job_id, sources, status: 'ACTIVE'});
     assert.equal(retainedJob(job(`${retired}:123`, [retired])), null);

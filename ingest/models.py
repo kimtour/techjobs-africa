@@ -108,15 +108,6 @@ class SourceHealth(BaseModel):
     consecutive_failures: int = 0
 
 
-class ATSPosting(BaseModel):
-    original_url: AnyHttpUrl
-    exact_apply_url: str
-    kenya_eligible: bool
-    africa_remote_eligible: bool
-    source_location: str
-    eligible_geography: str
-
-
 class CanonicalJob(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -152,5 +143,3 @@ class CanonicalJob(BaseModel):
     preferred_apply_url: AnyHttpUrl
     sources: list[str] = Field(min_length=1)
     source_publisher: str | None = Field(default=None, max_length=300)
-
-    ats_posting: ATSPosting | None = Field(default=None, exclude_if=lambda value: value is None)

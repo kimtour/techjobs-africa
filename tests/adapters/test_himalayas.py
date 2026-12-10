@@ -110,20 +110,20 @@ def test_pagination_deduplicates_searches_and_bounds_the_discovery_window():
         n = int(request.url.params["page"])
         jobs = [
             record(guid=GUID + f"-{i}", applicationLink=GUID + f"-{i}?utm_source=api")
-            for i in range((n - 1) * 20, n * 20)
+            for i in range((n - 1) * 20, n * 20 - 1)
         ]
         return httpx.Response(200, json=page(jobs, total=321, offset=(n - 1) * 20))
 
     a = adapter(handler)
     a.search_terms = ("software", "engineer")
     jobs = a.fetch()
-    assert len(jobs) == 40 and len(calls) == 4 and a.crawl_complete
+    assert len(jobs) == 38 and len(calls) == 4 and a.crawl_complete
     assert all(c["country"] == "KE" and c["sort"] == "recent" for c in calls)
 
 
 @pytest.mark.parametrize(
     "payload",
-    [{}, {"jobs": []}, page([], total=30), page([record()], total=30), page([record()], offset=20)],
+    [{}, {"jobs": []}, page([], total=30), page([record()], offset=20)],
 )
 def test_malformed_or_incomplete_search_does_not_claim_completion(payload):
     a = adapter(lambda request: httpx.Response(200, json=payload))

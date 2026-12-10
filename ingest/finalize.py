@@ -23,6 +23,8 @@ def finalize(data_dir: Path, candidate_dir: Path, *, promote: bool, deployment: 
             "occurrences.json",
             "last-known-good.json",
             "deployment.json",
+            "ats-direct",
+            "ats-direct-search.json",
         ):
             continue
         target = data_dir / "state" / path.name
@@ -37,6 +39,11 @@ def finalize(data_dir: Path, candidate_dir: Path, *, promote: bool, deployment: 
     deployment["recorded_at"] = datetime.now(UTC).isoformat()
     deployment["promoted"] = promote
     if promote:
+        # Retire the provider cache when the replacement snapshot is accepted.
+        retired_cache = data_dir / "state" / "ats-direct"
+        if retired_cache.is_dir():
+            shutil.rmtree(retired_cache)
+        (data_dir / "state" / "ats-direct-search.json").unlink(missing_ok=True)
         for directory in ("canonical", "public"):
             shutil.copytree(candidate_dir / directory, data_dir / directory, dirs_exist_ok=True)
         for name in ("source-baselines.json", "occurrences.json"):

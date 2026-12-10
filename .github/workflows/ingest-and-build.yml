@@ -9,19 +9,12 @@ on:
         required: false
         default: all
         type: string
-      ats_direct_leads:
-        description: Space-separated original ATS posting URLs for one-time verification
-        required: false
-        default: ''
-        type: string
       scheduler_slot:
         description: Cloudflare scheduler slot (leave empty for a manual fetch)
         required: false
         default: ''
         type: string
   # Existing feeds continue to use the Cloudflare Worker schedule.
-  schedule:
-    - cron: '31 0,6,12,18 * * *'
 
 permissions:
   contents: read
@@ -82,20 +75,16 @@ jobs:
         id: fetch
         if: steps.claim.outputs.proceed == 'true'
         env:
-          APIFY_TOKEN: ${{ secrets.APIFY_TOKEN }}
-          ATS_DIRECT_LEADS: ${{ inputs.ats_direct_leads }}
-          FETCH_SOURCE: ${{ github.event_name == 'schedule' && 'ats-direct' || inputs.source || 'all' }}
+          FETCH_SOURCE: ${{ inputs.source || 'all' }}
           SCHEDULER_SLOT: ${{ inputs.scheduler_slot }}
         run: |
-          SCHEDULE_ARGS=()
-          if [ -n "$SCHEDULER_SLOT" ]; then SCHEDULE_ARGS+=(--skip-ats-direct); fi
           if [ "$FETCH_SOURCE" != "all" ]; then
             SOURCE_ARGS=()
             IFS=',' read -r -a SELECTED_SOURCES <<< "$FETCH_SOURCE"
             for SOURCE_ID in "${SELECTED_SOURCES[@]}"; do SOURCE_ARGS+=(--source "$SOURCE_ID"); done
-            python -u -m ingest.main --output-dir "$CANDIDATE_DIR" "${SOURCE_ARGS[@]}" "${SCHEDULE_ARGS[@]}"
+            python -u -m ingest.main --output-dir "$CANDIDATE_DIR" "${SOURCE_ARGS[@]}"
           else
-            python -u -m ingest.main --output-dir "$CANDIDATE_DIR" "${SCHEDULE_ARGS[@]}"
+            python -u -m ingest.main --output-dir "$CANDIDATE_DIR"
           fi
 
       - name: Set up Node

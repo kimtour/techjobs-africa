@@ -1,7 +1,7 @@
 /** Filter old accepted exports until ingestion migrates the private snapshot.
  * @param {string} source
  */
-export const isRetiredSource = source => ['bebee', 'ashby', 'verified_ats', 'jobicy', 'remoteok', 'linkedin', 'jsearch', 'expertini', 'careerjet', 'camunda', 'blacksmith', 'sdg'].includes(source) || source.startsWith('employer_');
+export const isRetiredSource = source => ['bebee', 'ashby', 'ats-direct', 'verified_ats', 'jobicy', 'remoteok', 'linkedin', 'jsearch', 'expertini', 'careerjet', 'camunda', 'blacksmith', 'sdg'].includes(source) || source.startsWith('employer_');
 
 /** @param {import('./jobs').Job} job */
 export function listingExpiresAt(job) {

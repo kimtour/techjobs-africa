@@ -18,7 +18,7 @@ roles found on BrighterMonday's Engineering & Technology and Software & Data pag
 
 ## Implementation contract
 
-- Feed order is All Jobs, MyJobMag, Corporate Staffing, Kenya Moja, ATS Direct,
+- Feed order is All Jobs, MyJobMag, Corporate Staffing, Kenya Moja,
   Fuzu, OpenedCareer, BrighterMonday, Elevolt, Himalayas, HiringCafe, Wellfound.
   Desktop reads left to right across the two columns. Mobile uses this sequence
   in one column.

@@ -1,12 +1,13 @@
 """Migrate accepted snapshots when a source is explicitly retired."""
 
-RETIRED_FIELDS = {"employer_id", "employer_sectors", "direct_employer"}
+RETIRED_FIELDS = {"employer_id", "employer_sectors", "direct_employer", "ats_posting"}
 
 
 def is_retired_source(source: str) -> bool:
     return source in {
         "bebee",
         "ashby",
+        "ats-direct",
         "verified_ats",
         "jobicy",
         "remoteok",

@@ -25,9 +25,6 @@ from ingest.adapters.kenya_moja import KenyaMojaAdapter
 from ingest.adapters.myjobmag import MyJobMagAdapter
 from ingest.adapters.openedcareer import OpenedCareerAdapter
 from ingest.adapters.wellfound import OUT_OF_SCOPE_JOB_IDS, WellfoundAdapter
-from ingest.ats_direct import SOURCE as ATS_DIRECT
-from ingest.ats_direct import collect as collect_ats
-from ingest.ats_direct import suppress_overlaps
 from ingest.audit import public_hash, read_json, record_run, run_identity
 from ingest.classify.tech import (
     classification_title,
@@ -66,9 +63,7 @@ def approved_source_ids(config_path: Path = CONFIG_PATH) -> list[str]:
     return [
         source["id"]
         for source in config["sources"]
-        if source.get("enabled")
-        and source.get("production_method")
-        and (source["id"] in ADAPTERS or source["id"] == ATS_DIRECT)
+        if source.get("enabled") and source.get("production_method") and source["id"] in ADAPTERS
     ]
 
 
@@ -138,15 +133,12 @@ def run_ingestion(
     *,
     source_ids: Sequence[str] | None = None,
     adapters: Mapping[str, object] = ADAPTERS,
-    skip_ats_direct: bool = False,
 ) -> dict[str, SourceHealth]:
     """Fetch each source independently and write safe static files on success."""
 
     started = datetime.now(UTC)
     run_id, workflow_url = run_identity()
     selected_ids = list(source_ids if source_ids is not None else approved_source_ids())
-    if skip_ats_direct:
-        selected_ids = [source for source in selected_ids if source != ATS_DIRECT]
     source_config = {
         item["id"]: item for item in yaml.safe_load(CONFIG_PATH.read_text())["sources"]
     }
@@ -210,55 +202,6 @@ def run_ingestion(
         }
 
     for source_id in selected_ids:
-        if source_id == ATS_DIRECT:
-            candidates, accepted, failures, attempts = collect_ats(output_dir / "state")
-            if not attempts and not accepted:
-                record_policy_skip(source_id, "ats_refresh_cooldown")
-                continue
-            old = previous_health.get(source_id, {})
-            status = SourceHealthStatus.SUCCESS if accepted else SourceHealthStatus.FAILED
-            if accepted:
-                jobs_by_id = {
-                    key: job for key, job in jobs_by_id.items() if ATS_DIRECT not in job.sources
-                }
-                jobs_by_id.update({job.job_id: job for job in candidates})
-            detail = "; ".join(failures) or None
-            if detail:
-                warnings.append(f"ATS Direct: {detail}")
-            health[source_id] = SourceHealth(
-                source_id=source_id,
-                status=status,
-                records_found=len(candidates),
-                pages_fetched=attempts - len(failures),
-                requests_made=attempts,
-                crawl_complete=accepted and not failures,
-                safe_to_process_absences=False,
-                stop_reason=detail,
-                last_attempt_at=started,
-                last_success_at=started if accepted else old.get("last_success_at"),
-                consecutive_failures=0 if accepted else old.get("consecutive_failures", 0) + 1,
-            )
-            old_ids = {job.job_id for job in previous_jobs if ATS_DIRECT in job.sources}
-            rows[source_id] = {
-                "health": health[source_id].model_dump(mode="json"),
-                "technical_jobs": len(candidates),
-                "new_jobs": len({job.job_id for job in candidates} - old_ids),
-                "updated_jobs": 0,
-                "missing_jobs": 0,
-                "retained_jobs": len(old_ids) if not accepted else 0,
-                "requests": [],
-            }
-            _write_json(
-                output_dir / "state/health.json",
-                {
-                    "schema_version": 1,
-                    "sources": {
-                        **previous_health,
-                        **{key: value.model_dump(mode="json") for key, value in health.items()},
-                    },
-                },
-            )
-            continue
         if is_retired_source(source_id):
             raise ValueError(f"Source {source_id!r} has been retired.")
         if pause_reason := source_config[source_id].get("fetch_paused_reason"):
@@ -560,16 +503,11 @@ def run_ingestion(
         for job in jobs_by_id.values()
     ]
     # Preserve canonical occurrences; display exact cross-source duplicates once.
-    active_jobs = deduplicate_exact(
-        suppress_overlaps([job for job in jobs if job.status == JobStatus.ACTIVE])
-    )
+    active_jobs = deduplicate_exact([job for job in jobs if job.status == JobStatus.ACTIVE])
     previous_active = deduplicate_exact(
-        suppress_overlaps([job for job in previous_jobs if job.status == JobStatus.ACTIVE])
+        [job for job in previous_jobs if job.status == JobStatus.ACTIVE]
     )
     publishable = any(item.status == SourceHealthStatus.SUCCESS for item in health.values())
-    if selected_ids == [ATS_DIRECT] and not health:
-        # A duplicate cron dispatch within a cooldown is a successful no-op.
-        publishable = output_dir.joinpath("public/jobs.json").exists()
     if previous_active and len(active_jobs) < len(previous_active) * (
         1 - gates["max_total_job_drop_percent"] / 100
     ):
@@ -636,12 +574,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output-dir", required=True, type=Path)
     parser.add_argument("--source", action="append", dest="sources")
-    parser.add_argument("--skip-ats-direct", action="store_true")
     args = parser.parse_args()
     health = run_ingestion(
         args.output_dir,
         source_ids=args.sources,
-        skip_ats_direct=args.skip_ats_direct,
     )
     summary = ", ".join(f"{key}={value.status}" for key, value in health.items())
     print("Ingestion complete: " + summary)

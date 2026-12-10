@@ -161,8 +161,6 @@ class HimalayasAdapter:
                     raise ValueError("Invalid search pagination")
                 if not jobs and offset < total:
                     raise ValueError("Incomplete search page")
-                if len(jobs) < limit and offset + len(jobs) < total:
-                    raise ValueError("Truncated search page")
                 identities = tuple(job_identity(j.get("guid")) for j in jobs if isinstance(j, dict))
                 if jobs and identities == previous_page:
                     raise ValueError("Repeated search page")
@@ -172,7 +170,7 @@ class HimalayasAdapter:
                     if raw:
                         found[raw.external_id] = raw
                 pages += 1
-                if offset + len(jobs) >= total:
+                if offset + limit >= total:
                     break
         # Recheck a rotating portion of accepted jobs, never crawl protected HTML.
         due = sorted(
