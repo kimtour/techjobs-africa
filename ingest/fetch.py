@@ -78,6 +78,10 @@ class ObservedClient:
                     "error_type": type(error).__name__ if error else None,
                 }
             )
+            if code == 403 and response is not None:
+                self.events[-1]["cloudflare_challenge"] = (
+                    response.headers.get("cf-mitigated", "").lower() == "challenge"
+                )
             if self.on_event:
                 self.on_event(self.events[-1])
             if error is None:

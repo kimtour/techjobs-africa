@@ -165,6 +165,8 @@ def run_ingestion(
     previous_health = {k: v for k, v in previous_health.items() if not is_retired_source(k)}
     baselines = read_json(output_dir / "state/source-baselines.json", {})
     baselines = {k: v for k, v in baselines.items() if not is_retired_source(k)}
+    fuzu_tech_baseline_path = output_dir / "state/fuzu-tech-baseline.json"
+    fuzu_tech_counts = read_json(fuzu_tech_baseline_path, [])
     occurrences = [
         JobOccurrence.model_validate(item)
         for item in read_json(output_dir / "state/occurrences.json", {"occurrences": []})[
@@ -328,12 +330,14 @@ def run_ingestion(
                 reason = None if complete else "pagination_incomplete"
                 counts = baselines.get(source_id, [])
                 reference = median(counts[-7:]) if counts else old.get("records_found", 0)
-                raw_drop = reference and len(fetched) < reference * (
-                    1 - gates["max_source_job_drop_percent"] / 100
-                )
-                tech_drop = previous_for_source and len(source_jobs) < len(previous_for_source) * (
-                    1 - gates["max_source_job_drop_percent"] / 100
-                )
+                minimum_fraction = 1 - gates["max_source_job_drop_percent"] / 100
+                raw_drop = reference and len(fetched) < reference * minimum_fraction
+                tech_reference = len(previous_for_source)
+                if source_id == "fuzu":
+                    # Retained active jobs span multiple crawls. Compare this crawl
+                    # with successful crawls, and reject zero tech jobs during bootstrap.
+                    tech_reference = median(fuzu_tech_counts[-7:]) if fuzu_tech_counts else 1
+                tech_drop = tech_reference and len(source_jobs) < tech_reference * minimum_fraction
                 # Remote APIs and JSearch return discovery windows; accepted jobs
                 # accumulate across queries/days. A smaller valid sample is not
                 # evidence of an incomplete inventory. Absence expiry stays off.
@@ -395,6 +399,8 @@ def run_ingestion(
                 existing = jobs_by_id.get(key)
                 jobs_by_id[key] = deduplicate_exact([job, existing])[0] if existing else job
             baselines[source_id] = [*baselines.get(source_id, []), len(fetched)][-10:]
+            if source_id == "fuzu":
+                fuzu_tech_counts = [*fuzu_tech_counts, len(source_jobs)][-10:]
         elif reason == "pagination_incomplete":
             for key, job in current.items():
                 existing = jobs_by_id.get(key)
@@ -541,6 +547,8 @@ def run_ingestion(
             },
         )
     _write_json(output_dir / "state/source-baselines.json", baselines)
+    if fuzu_tech_counts:
+        _write_json(fuzu_tech_baseline_path, fuzu_tech_counts)
     record_run(
         output_dir,
         {

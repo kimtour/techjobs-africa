@@ -17,10 +17,10 @@ def finalize(data_dir: Path, candidate_dir: Path, *, promote: bool, deployment: 
         return
     # Copy audit state even if the candidate failed to build/deploy. Baselines are
     # tied to accepted canonical data and are only promoted with that snapshot.
+    snapshot_files = ("source-baselines.json", "fuzu-tech-baseline.json", "occurrences.json")
     for path in (candidate_dir / "state").iterdir():
         if path.name in (
-            "source-baselines.json",
-            "occurrences.json",
+            *snapshot_files,
             "last-known-good.json",
             "deployment.json",
             "ats-direct",
@@ -46,7 +46,7 @@ def finalize(data_dir: Path, candidate_dir: Path, *, promote: bool, deployment: 
         (data_dir / "state" / "ats-direct-search.json").unlink(missing_ok=True)
         for directory in ("canonical", "public"):
             shutil.copytree(candidate_dir / directory, data_dir / directory, dirs_exist_ok=True)
-        for name in ("source-baselines.json", "occurrences.json"):
+        for name in snapshot_files:
             snapshot = candidate_dir / "state" / name
             if snapshot.exists():
                 shutil.copy2(snapshot, data_dir / "state" / name)

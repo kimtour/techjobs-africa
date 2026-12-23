@@ -182,6 +182,7 @@ sources:
   - id: fuzu
     name: Fuzu Kenya
     enabled: true
+    supports_absence_expiry: false
     discovery_url: "https://www.fuzu.com/job/computers-software-development?filters%5Bcountry_id%5D=1"
     method: public_html_pagination
     production_method: public_html_pagination

@@ -388,3 +388,52 @@ def test_shared_technical_adverts_are_not_limited_to_one_publisher():
             apply_url="https://example.com/receptionist-it-trainer-and-driver",
         )
         assert build_jobs([raw])[0].category == "IT Operations"
+
+
+def test_fuzu_count_gate_compares_crawls_and_preserves_absent_jobs(tmp_path):
+    class Fuzu:
+        crawl_complete = True
+
+        def fetch(self):
+            return jobs
+
+    def listing(index, title="Software Engineer"):
+        return RawJob(
+            source_id="fuzu",
+            external_id=str(index),
+            title=title,
+            company=f"Employer {index}",
+            location="Nairobi, Kenya",
+            source_url=f"https://www.fuzu.com/kenya/jobs/{index}",
+            apply_url=f"https://www.fuzu.com/kenya/jobs/{index}",
+        )
+
+    stored = build_jobs([listing(index) for index in range(15)])
+    (tmp_path / "canonical").mkdir()
+    (tmp_path / "canonical/jobs.json").write_text(
+        json.dumps({"jobs": [job.model_dump(mode="json") for job in stored]})
+    )
+
+    def check():
+        return run_ingestion(tmp_path, source_ids=["fuzu"], adapters={"fuzu": Fuzu})["fuzu"]
+
+    jobs = [listing(index, "Human Resources Business Partner") for index in range(15, 20)]
+    assert check().status == SourceHealthStatus.PARTIAL
+    jobs = [listing(index) for index in range(15, 20)]
+    assert check().status == SourceHealthStatus.SUCCESS
+    baseline = tmp_path / "state/fuzu-tech-baseline.json"
+    assert json.loads(baseline.read_text()) == [5]
+
+    jobs = [
+        listing(15),
+        *[listing(index, "Human Resources Business Partner") for index in range(16, 20)],
+    ]
+    health = check()
+    assert health.status == SourceHealthStatus.PARTIAL
+    assert health.stop_reason == "suspicious_count_drop"
+    assert not health.safe_to_process_absences
+    assert json.loads(baseline.read_text()) == [5]
+    saved = json.loads((tmp_path / "canonical/jobs.json").read_text())["jobs"]
+    assert {job["job_id"] for job in saved if job["status"] == "ACTIVE"} == {
+        f"fuzu:{index}" for index in range(20)
+    }
