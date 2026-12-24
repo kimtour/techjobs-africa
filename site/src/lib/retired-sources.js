@@ -5,6 +5,10 @@ export const isRetiredSource = source => ['bebee', 'ashby', 'ats-direct', 'verif
 
 /** @param {import('./jobs').Job} job */
 export function listingExpiresAt(job) {
+  if (job.job_id.startsWith('remotejobs_org:')) {
+    const lastChecked = Date.parse(job.last_checked_at ?? '');
+    return new Date(Number.isFinite(lastChecked) ? lastChecked + 24 * 60 * 60 * 1000 : 0).toISOString();
+  }
   if (job.job_id.startsWith('himalayas:') || job.job_id.startsWith('kenya_moja:') || job.job_id.startsWith('we_work_remotely:')) return job.deadline_at;
 }
 

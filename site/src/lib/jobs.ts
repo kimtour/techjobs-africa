@@ -46,6 +46,7 @@ export const sourceOrder = [
   "elevolt",
   "himalayas",
   "we_work_remotely",
+  "remotejobs_org",
   "hiringcafe",
   "wellfound",
 ];
@@ -56,6 +57,7 @@ export const sourceName = (sourceId: string) =>
     all: "All Jobs",
     himalayas: "Himalayas",
     we_work_remotely: "We Work Remotely",
+    remotejobs_org: "RemoteJobs.org",
     hiringcafe: "HiringCafe",
     wellfound: "Wellfound",
     brightermonday: "BrighterMonday",

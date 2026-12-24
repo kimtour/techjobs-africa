@@ -434,3 +434,26 @@ sources:
       tos_checked: true
       permission: documented_rss_aggregation_with_attribution
       notes: "The public RSS page permits use with attributed links back to We Work Remotely. Keep original RSS job links and minimal metadata. Accept only full-time roles with explicit African hiring geography. Honour the RSS expiration timestamp. Feed absence does not establish closure."
+
+  - id: remotejobs_org
+    name: RemoteJobs.org
+    enabled: true
+    supports_absence_expiry: false
+    bounded_discovery: true
+    allow_verified_empty: true
+    discovery_url: "https://remotejobs.org/developers/api"
+    method: documented_jobs_api_and_original_employer_verification
+    production_method: documented_jobs_api_and_original_employer_verification
+    interval_hours: 5
+    crawl:
+      max_pages: 6
+      max_requests_per_run: 8
+      request_delay_ms: 500
+      timeout_seconds: 25
+      retry_delays_seconds: []
+      complete_when: six_country_searches_and_matching_employer_boards_checked
+    legal:
+      robots_checked: true
+      tos_checked: true
+      permission: documented_api_display_with_attribution
+      notes: "Display only matched, listed, full-time remote tech jobs verified through reviewed employer Ashby boards. Preserve the API application URL and visible RemoteJobs.org attribution. No descriptions persisted. Country searches are bounded and absence does not establish closure."
