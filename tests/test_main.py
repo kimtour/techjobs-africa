@@ -40,6 +40,7 @@ def test_approved_sources_exclude_discovery_and_disabled_sources():
         "himalayas",
         "hiringcafe",
         "wellfound",
+        "we_work_remotely",
     ]
 
 

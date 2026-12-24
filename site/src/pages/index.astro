@@ -82,6 +82,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                     {group.sourceId === "brightermonday" && <p class="source-provider"><a href="https://www.brightermonday.co.ke/jobs" rel="noreferrer" target="_blank">Source: BrighterMonday</a></p>}
                     {group.sourceId === "wellfound" && <p class="source-provider">Tech jobs in Africa · <a href="https://wellfound.com/location/africa" rel="noreferrer" target="_blank">Source: Wellfound</a></p>}
                     {group.sourceId === "hiringcafe" && <p class="source-provider">Tech jobs in Kenya · Kenya and Africa remote · <a href="https://hiringcafe.com" rel="noreferrer" target="_blank">Source: HiringCafe</a></p>}
+                    {group.sourceId === "we_work_remotely" && <p class="source-provider">Full-time remote tech jobs · <a href="https://weworkremotely.com/" rel="noreferrer" target="_blank">Source: We Work Remotely</a></p>}
                     {group.sourceId === "himalayas" && <p class="source-provider">Kenya-compatible remote jobs · <a href="https://himalayas.app" rel="noreferrer" target="_blank">Source: Himalayas</a></p>}
                     <div class="source-periods" aria-label={`${feedName(group.sourceId)} listing period`}>
                       <button aria-pressed="true" data-period="latest" type="button">Latest</button>
@@ -130,9 +131,9 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                         <p class="posted">
                           {(job.published_at || job.published_date) ? <>Posted: <time datetime={job.published_at || job.published_date}>{postedLabel(job)}</time></> : job.source_updated_at ? <>Updated: <time datetime={job.source_updated_at}>{checkedDateLabel(job.source_updated_at)}</time></> : job.first_seen_at ? <>First found: <time datetime={job.first_seen_at}>{checkedDateLabel(job.first_seen_at)}</time></> : postedLabel(job)}
                         </p>
-                        {job.deadline_at && <p class="posted">{job.job_id.startsWith("himalayas:") ? "Listing expires" : "Closes"}: <time datetime={job.deadline_at}>{checkedDateLabel(job.deadline_at)}</time></p>}
+                        {job.deadline_at && <p class="posted">{(job.job_id.startsWith("himalayas:") || job.job_id.startsWith("we_work_remotely:")) ? "Listing expires" : "Closes"}: <time datetime={job.deadline_at}>{checkedDateLabel(job.deadline_at)}</time></p>}
                         {job.last_checked_at && <p class="posted">Last checked: <time datetime={job.last_checked_at}>{checkedDateLabel(job.last_checked_at)}</time></p>}
-                        {(["all", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "himalayas", "hiringcafe", "wellfound"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
+                        {(["all", "himalayas", "hiringcafe", "wellfound", "we_work_remotely"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "himalayas", "hiringcafe", "wellfound", "we_work_remotely"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
                       </div>
                     </li>
                   ))}

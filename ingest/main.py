@@ -24,6 +24,7 @@ from ingest.adapters.hiringcafe import HiringCafeAdapter
 from ingest.adapters.kenya_moja import KenyaMojaAdapter
 from ingest.adapters.myjobmag import MyJobMagAdapter
 from ingest.adapters.openedcareer import OpenedCareerAdapter
+from ingest.adapters.we_work_remotely import WeWorkRemotelyAdapter
 from ingest.adapters.wellfound import OUT_OF_SCOPE_JOB_IDS, WellfoundAdapter
 from ingest.audit import public_hash, read_json, record_run, run_identity
 from ingest.classify.tech import (
@@ -46,6 +47,7 @@ ADAPTERS: Mapping[str, AdapterFactory] = {
     "himalayas": HimalayasAdapter,
     "hiringcafe": HiringCafeAdapter,
     "wellfound": WellfoundAdapter,
+    "we_work_remotely": WeWorkRemotelyAdapter,
     "brightermonday": BrighterMondayAdapter,
     "corporate_staffing": CorporateStaffingAdapter,
     "kenya_moja": KenyaMojaAdapter,
@@ -352,7 +354,7 @@ def run_ingestion(
                     and not fetched
                     and not reference
                 )
-                if source_id == "himalayas" and complete:
+                if source_id in {"himalayas", "we_work_remotely"} and complete:
                     verified_empty = True
                 if (not fetched and not verified_empty) or raw_drop or tech_drop:
                     status = SourceHealthStatus.PARTIAL
@@ -502,7 +504,7 @@ def run_ingestion(
         )
     jobs = [
         job.model_copy(update={"status": JobStatus.EXPIRED})
-        if job.job_id.startswith(("himalayas:", "kenya_moja:"))
+        if job.job_id.startswith(("himalayas:", "kenya_moja:", "we_work_remotely:"))
         and job.deadline_at
         and job.deadline_at <= started
         else job

@@ -411,3 +411,26 @@ sources:
       tos_checked: true
       permission: authorization_reported_by_site_owner
       notes: "TechKazi owner confirmed publisher authorization by corporate email. The standard GitHub runner verified public listing cards in M0 runs 47528018340, 47531071856 and 47531175686. Keep only minimal attributed metadata. A security challenge or failed scan retains previous results."
+
+  - id: we_work_remotely
+    name: We Work Remotely
+    enabled: true
+    supports_absence_expiry: false
+    bounded_discovery: true
+    allow_verified_empty: true
+    discovery_url: "https://weworkremotely.com/remote-job-rss-feed"
+    method: public_rss
+    production_method: public_rss
+    interval_hours: 5
+    crawl:
+      max_pages: 1
+      max_requests_per_run: 1
+      request_delay_ms: 500
+      timeout_seconds: 25
+      retry_delays_seconds: []
+      complete_when: public_rss_snapshot_parsed
+    legal:
+      robots_checked: true
+      tos_checked: true
+      permission: documented_rss_aggregation_with_attribution
+      notes: "The public RSS page permits use with attributed links back to We Work Remotely. Keep original RSS job links and minimal metadata. Accept only full-time roles with explicit African hiring geography. Honour the RSS expiration timestamp. Feed absence does not establish closure."
