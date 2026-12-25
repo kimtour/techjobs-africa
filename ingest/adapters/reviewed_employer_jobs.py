@@ -5,13 +5,40 @@ import re
 from datetime import UTC, datetime
 
 import httpx
+import yaml
 from lxml import html
 
 from ingest.adapters.employer_boards import parse_ashby_jobs
 from ingest.models import RawJob
+from ingest.normalize.location import CONFIG_PATH
 
 SOURCE = "reviewed_employer_jobs"
 ASHBY = "https://api.ashbyhq.com/posting-api/job-board"
+WORLDWIDE = {
+    "anywhere",
+    "global",
+    "worldwide",
+    "remote, global",
+    "remote - global",
+    "remote - worldwide",
+    "global (remote)",
+    "remote (global)",
+}
+POOL = re.compile(
+    r"\b(?:future openings?|talent (?:pool|community|network)|expression of interest)\b",
+    re.I,
+)
+NON_ENGINEERING = re.compile(
+    r"\b(?:business development representative|customer success manager|brand rep|"
+    r"account executive|construction|metalwork)\b",
+    re.I,
+)
+RESTRICTED = re.compile(
+    r"\b(?:must (?:currently )?(?:be based|reside|be located|live) in|"
+    r"based anywhere in|(?:US|UK|EU|Europe|APAC|Americas|Canada) only)\b",
+    re.I,
+)
+
 ASHBY_ROLES = (
     (
         "M-KOPA",
@@ -126,13 +153,6 @@ WORKABLE_ROLES = (
     ("huzzle", "Huzzle", "C8C9CAB949", "Data Engineer"),
     ("huzzle", "Huzzle", "F28355FB21", "Fullstack Engineer"),
 )
-METABASE_IDS = {
-    "ee8203b5-2cf7-4eae-afd6-3f9724761ad9",
-    "5bf3233d-a162-47b2-8d85-d3650b176c6e",
-    "85f454d8-e795-4978-8a2b-4b8bfa7d7c37",
-    "1b702919-4d0b-4085-baec-8947f9b7e4ee",
-}
-TETHER_IDS = {2831267, 2797907, 2762204, 2635563, 2609046, 2608460, 2608385, 2608300}
 BEEHIIV = "https://beehiiv.bamboohr.com/careers/85"
 RAVEN_BOARD = "https://apply.workable.com/api/v1/widget/accounts/remote-raven"
 RAVEN_APPLY = "https://apply.workable.com/j/9A33E6B941"
@@ -281,7 +301,9 @@ class ReviewedEmployerJobsAdapter:
             )
         return None
 
-    def _workable(self, board: str, company: str, shortcode: str, title: str) -> RawJob | None:
+    def _workable(
+        self, board: str, company: str, shortcode: str, title: str, country: str = "South Africa"
+    ) -> RawJob | None:
         records = self._board_jobs(f"https://apply.workable.com/api/v1/widget/accounts/{board}")
         link = f"https://apply.workable.com/j/{shortcode}"
         original = next(
@@ -290,7 +312,7 @@ class ReviewedEmployerJobsAdapter:
                 for job in records
                 if job.get("shortcode") == shortcode
                 and job.get("title") == title
-                and job.get("country") == "South Africa"
+                and job.get("country") == country
                 and job.get("employment_type") == "Full-time"
                 and job.get("telecommuting") is True
                 and job.get("url") == link
@@ -305,7 +327,7 @@ class ReviewedEmployerJobsAdapter:
             source_publisher=f"{company} careers",
             title=original["title"],
             company=company,
-            location="Remote · South Africa",
+            location=f"Remote · {country}",
             employment_type="Full-time",
             published_date=datetime.fromisoformat(original["published_on"]).date(),
             source_url=link,
@@ -321,7 +343,9 @@ class ReviewedEmployerJobsAdapter:
             job_id = record["id"]
             link = f"https://jobs.lever.co/metabase/{job_id}"
             if (
-                job_id in METABASE_IDS
+                not POOL.search(record["text"])
+                and not NON_ENGINEERING.search(record["text"])
+                and not RESTRICTED.search(record.get("descriptionPlain") or "")
                 and record.get("hostedUrl") == link
                 and record.get("workplaceType") == "remote"
                 and record["categories"].get("location") == "Global Remote"
@@ -350,7 +374,10 @@ class ReviewedEmployerJobsAdapter:
         for record in response.json()["offers"]:
             link = record.get("careers_url") or ""
             if (
-                record.get("id") in TETHER_IDS
+                not POOL.search(record["title"])
+                and not NON_ENGINEERING.search(record["title"])
+                and not RESTRICTED.search(record.get("description") or "")
+                and not RESTRICTED.search(record.get("requirements") or "")
                 and record.get("remote") is True
                 and record.get("employment_type_code") == "fulltime_permanent"
                 and "worldwide" in record["title"].casefold()
@@ -374,6 +401,54 @@ class ReviewedEmployerJobsAdapter:
                 )
         return jobs
 
+    def _discover(self, known: set[str]) -> list[RawJob]:
+        geography = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))["countries"]
+        countries = {
+            row["name"].casefold(): row["name"]
+            for row in geography
+            if row["code"] not in {"US", "GB", "CA", "EU"}
+        }
+        jobs = []
+        for board in dict.fromkeys(role[0] for role in ASHBY_ROLES):
+            for record in self._board_jobs(f"{ASHBY}/{board}"):
+                title, place, job_id = record.get("title"), record.get("location"), record.get("id")
+                if not all(isinstance(field, str) and field for field in (title, place, job_id)):
+                    continue
+                if job_id in known or POOL.search(title) or NON_ENGINEERING.search(title):
+                    continue
+                location = countries.get(place.casefold())
+                if (
+                    not location
+                    and place.casefold() in WORLDWIDE
+                    and not record.get("secondaryLocations")
+                    and not record.get("address")
+                    and not RESTRICTED.search(record.get("descriptionPlain") or "")
+                ):
+                    location = "Worldwide"
+                if location and (job := self._ashby(board, job_id, title, place, location)):
+                    jobs.append(job)
+                    known.add(job_id)
+        for board, company in dict.fromkeys((role[0], role[1]) for role in WORKABLE_ROLES):
+            for record in self._board_jobs(
+                f"https://apply.workable.com/api/v1/widget/accounts/{board}"
+            ):
+                title, code = record.get("title"), record.get("shortcode")
+                country = countries.get((record.get("country") or "").casefold())
+                identity = f"{board}-{code}"
+                if (
+                    not country
+                    or not title
+                    or not code
+                    or identity in known
+                    or POOL.search(title)
+                    or NON_ENGINEERING.search(title)
+                ):
+                    continue
+                if job := self._workable(board, company, code, title, country):
+                    jobs.append(job)
+                    known.add(identity)
+        return jobs
+
     def fetch(self) -> list[RawJob]:
         self.crawl_complete = False
         self.board_jobs: dict[str, list[dict]] = {}
@@ -382,5 +457,9 @@ class ReviewedEmployerJobsAdapter:
         jobs.extend(self._workable(*role) for role in WORKABLE_ROLES)
         jobs.extend(self._metabase())
         jobs.extend(self._tether())
+        # Reviewed IDs always follow their reviewed location checks.
+        known = {role[1] for role in ASHBY_ROLES}
+        known.update(f"{board}-{code}" for board, _, code, _ in WORKABLE_ROLES)
+        jobs.extend(self._discover(known))
         self.crawl_complete = True
         return [job for job in jobs if job is not None]

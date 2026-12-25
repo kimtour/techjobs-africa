@@ -114,7 +114,11 @@ def build_jobs(
             reject(raw, "non_technical_function")
             continue
         job = canonicalize_raw_job(raw)
-        if raw.source_id in {"brightermonday", "myjobmag"} and has_nontech_board_title(
+        if raw.source_id in {
+            "brightermonday",
+            "myjobmag",
+            "reviewed_employer_jobs",
+        } and has_nontech_board_title(
             classification_title(raw.title, raw.company), category=job.category
         ):
             reject(raw, "non_technical_function")
