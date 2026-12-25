@@ -25,6 +25,7 @@ from ingest.adapters.kenya_moja import KenyaMojaAdapter
 from ingest.adapters.myjobmag import MyJobMagAdapter
 from ingest.adapters.openedcareer import OpenedCareerAdapter
 from ingest.adapters.remotejobs_org import RemoteJobsOrgAdapter
+from ingest.adapters.reviewed_employer_jobs import ReviewedEmployerJobsAdapter
 from ingest.adapters.we_work_remotely import WeWorkRemotelyAdapter
 from ingest.adapters.wellfound import OUT_OF_SCOPE_JOB_IDS, WellfoundAdapter
 from ingest.audit import public_hash, read_json, record_run, run_identity
@@ -50,6 +51,7 @@ ADAPTERS: Mapping[str, AdapterFactory] = {
     "wellfound": WellfoundAdapter,
     "we_work_remotely": WeWorkRemotelyAdapter,
     "remotejobs_org": RemoteJobsOrgAdapter,
+    "reviewed_employer_jobs": ReviewedEmployerJobsAdapter,
     "brightermonday": BrighterMondayAdapter,
     "corporate_staffing": CorporateStaffingAdapter,
     "kenya_moja": KenyaMojaAdapter,
@@ -291,7 +293,7 @@ def run_ingestion(
                 if any(raw.source_id != source_id for raw in fetched):
                     raise ValueError("adapter returned a foreign source")
                 source_jobs = build_jobs(fetched, rejections=rejected_jobs)
-                if source_id in {"himalayas", "remotejobs_org"}:
+                if source_id in {"himalayas", "remotejobs_org", "reviewed_employer_jobs"}:
                     source_jobs = [
                         job.model_copy(
                             update={
@@ -356,7 +358,11 @@ def run_ingestion(
                     and not fetched
                     and not reference
                 )
-                if source_id in {"himalayas", "we_work_remotely", "remotejobs_org"} and complete:
+                if (
+                    source_id
+                    in {"himalayas", "we_work_remotely", "remotejobs_org", "reviewed_employer_jobs"}
+                    and complete
+                ):
                     verified_empty = True
                 if (not fetched and not verified_empty) or raw_drop or tech_drop:
                     status = SourceHealthStatus.PARTIAL

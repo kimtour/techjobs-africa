@@ -5,7 +5,7 @@ export const isRetiredSource = source => ['bebee', 'ashby', 'ats-direct', 'verif
 
 /** @param {import('./jobs').Job} job */
 export function listingExpiresAt(job) {
-  if (job.job_id.startsWith('remotejobs_org:')) {
+  if (job.job_id.startsWith('remotejobs_org:') || job.job_id.startsWith('reviewed_employer_jobs:')) {
     const lastChecked = Date.parse(job.last_checked_at ?? '');
     return new Date(Number.isFinite(lastChecked) ? lastChecked + 24 * 60 * 60 * 1000 : 0).toISOString();
   }

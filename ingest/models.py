@@ -67,6 +67,7 @@ class RawJob(BaseModel):
             "payments_platform_product",
             "digital_health_systems",
             "software_application_development",
+            "software_engineering_lead",
             "enterprise_systems_support",
             "technical_engineering_management",
             "technical_data_analysis",

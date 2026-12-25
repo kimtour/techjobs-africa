@@ -134,7 +134,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                         </p>
                         {job.deadline_at && <p class="posted">{(job.job_id.startsWith("himalayas:") || job.job_id.startsWith("we_work_remotely:")) ? "Listing expires" : "Closes"}: <time datetime={job.deadline_at}>{checkedDateLabel(job.deadline_at)}</time></p>}
                         {job.last_checked_at && <p class="posted">Last checked: <time datetime={job.last_checked_at}>{checkedDateLabel(job.last_checked_at)}</time></p>}
-                        {(["all", "himalayas", "hiringcafe", "wellfound", "we_work_remotely", "remotejobs_org"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "himalayas", "hiringcafe", "wellfound", "we_work_remotely", "remotejobs_org"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
+                        {(["all", "himalayas", "hiringcafe", "wellfound", "we_work_remotely", "remotejobs_org", "reviewed_employer_jobs"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "himalayas", "hiringcafe", "wellfound", "we_work_remotely", "remotejobs_org", "reviewed_employer_jobs"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
                       </div>
                     </li>
                   ))}
@@ -154,6 +154,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
       )
     }
   </section>
+  <p><a href="https://freehire.me/jobs?regions=global,africa&amp;work_mode=remote&amp;category=software_engineering,data_engineering,ai_engineering,ml_ai,backend,fullstack,devops&amp;employment_type=full_time&amp;posting_language=en" target="_blank" rel="noreferrer">Browse full-time remote tech jobs on FreeHire</a></p>
   <section class="remowork-feed" aria-labelledby="remowork-heading">
     <h2 id="remowork-heading">RemoWork</h2>
     <p>Remote engineering jobs open to applicants in Kenya. Employment types vary.</p>

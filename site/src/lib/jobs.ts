@@ -47,6 +47,7 @@ export const sourceOrder = [
   "himalayas",
   "we_work_remotely",
   "remotejobs_org",
+  "reviewed_employer_jobs",
   "hiringcafe",
   "wellfound",
 ];
@@ -58,6 +59,7 @@ export const sourceName = (sourceId: string) =>
     himalayas: "Himalayas",
     we_work_remotely: "We Work Remotely",
     remotejobs_org: "RemoteJobs.org",
+    reviewed_employer_jobs: "Employer careers",
     hiringcafe: "HiringCafe",
     wellfound: "Wellfound",
     brightermonday: "BrighterMonday",
@@ -108,7 +110,7 @@ export const newestFirst = (a: Job, b: Job) => {
 export const feedName = sourceName;
 
 export const sourceLabels = (job: Job) => job.sources.map(source =>
-  sourceName(source)
+  source === "reviewed_employer_jobs" ? job.source_publisher || sourceName(source) : sourceName(source)
 ).join(", ");
 
 export const checkedDateLabel = (value: string) => new Intl.DateTimeFormat("en-KE", {
