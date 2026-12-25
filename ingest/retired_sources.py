@@ -18,6 +18,8 @@ def is_retired_source(source: str) -> bool:
         "camunda",
         "blacksmith",
         "sdg",
+        "we_work_remotely",
+        "remotejobs_org",
     } or source.startswith("employer_")
 
 

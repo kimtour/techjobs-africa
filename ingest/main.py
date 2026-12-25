@@ -24,9 +24,8 @@ from ingest.adapters.hiringcafe import HiringCafeAdapter
 from ingest.adapters.kenya_moja import KenyaMojaAdapter
 from ingest.adapters.myjobmag import MyJobMagAdapter
 from ingest.adapters.openedcareer import OpenedCareerAdapter
-from ingest.adapters.remotejobs_org import RemoteJobsOrgAdapter
+from ingest.adapters.remowork import RemoWorkAdapter
 from ingest.adapters.reviewed_employer_jobs import ReviewedEmployerJobsAdapter
-from ingest.adapters.we_work_remotely import WeWorkRemotelyAdapter
 from ingest.adapters.wellfound import OUT_OF_SCOPE_JOB_IDS, WellfoundAdapter
 from ingest.audit import public_hash, read_json, record_run, run_identity
 from ingest.classify.tech import (
@@ -49,8 +48,7 @@ ADAPTERS: Mapping[str, AdapterFactory] = {
     "himalayas": HimalayasAdapter,
     "hiringcafe": HiringCafeAdapter,
     "wellfound": WellfoundAdapter,
-    "we_work_remotely": WeWorkRemotelyAdapter,
-    "remotejobs_org": RemoteJobsOrgAdapter,
+    "remowork": RemoWorkAdapter,
     "reviewed_employer_jobs": ReviewedEmployerJobsAdapter,
     "brightermonday": BrighterMondayAdapter,
     "corporate_staffing": CorporateStaffingAdapter,
@@ -297,7 +295,7 @@ def run_ingestion(
                 if any(raw.source_id != source_id for raw in fetched):
                     raise ValueError("adapter returned a foreign source")
                 source_jobs = build_jobs(fetched, rejections=rejected_jobs)
-                if source_id in {"himalayas", "remotejobs_org", "reviewed_employer_jobs"}:
+                if source_id in {"himalayas", "remowork", "reviewed_employer_jobs"}:
                     source_jobs = [
                         job.model_copy(
                             update={
@@ -362,11 +360,7 @@ def run_ingestion(
                     and not fetched
                     and not reference
                 )
-                if (
-                    source_id
-                    in {"himalayas", "we_work_remotely", "remotejobs_org", "reviewed_employer_jobs"}
-                    and complete
-                ):
+                if source_id in {"himalayas", "remowork", "reviewed_employer_jobs"} and complete:
                     verified_empty = True
                 if (not fetched and not verified_empty) or raw_drop or tech_drop:
                     status = SourceHealthStatus.PARTIAL
@@ -409,6 +403,11 @@ def run_ingestion(
         current = {job.job_id: job for job in source_jobs}
         # Observed records can refresh; missing records need separate absence evidence.
         if status == SourceHealthStatus.SUCCESS:
+            if source_id == "remowork":
+                # The publisher permits displaying only its current RSS window.
+                # Dropping a card from the snapshot is not an employer closure.
+                for key in previous_for_source.keys() - current.keys():
+                    jobs_by_id.pop(key, None)
             for key, job in current.items():
                 existing = jobs_by_id.get(key)
                 jobs_by_id[key] = deduplicate_exact([job, existing])[0] if existing else job
@@ -516,7 +515,7 @@ def run_ingestion(
         )
     jobs = [
         job.model_copy(update={"status": JobStatus.EXPIRED})
-        if job.job_id.startswith(("himalayas:", "kenya_moja:", "we_work_remotely:"))
+        if job.job_id.startswith(("himalayas:", "kenya_moja:"))
         and job.deadline_at
         and job.deadline_at <= started
         else job

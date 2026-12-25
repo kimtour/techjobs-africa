@@ -16,7 +16,7 @@ import {
 } from "../lib/jobs";
 
 const visibleJobs = jobs.filter((job) => job.eligibility_level !== "RESTRICTED");
-const allJobs = uniqueVacancies(visibleJobs).sort(newestFirst);
+const allJobs = uniqueVacancies(visibleJobs.filter((job) => !job.job_id.startsWith("remowork:"))).sort(newestFirst);
 const categories = [...new Set(visibleJobs.map((job) => job.category).filter(Boolean))].sort();
 const orderedSources = [
   ...sourceOrder,
@@ -29,7 +29,7 @@ const sourceGroups = orderedSources
     sourceId,
     jobs: visibleJobs.filter((job) => job.sources.includes(sourceId)).sort(newestFirst),
   }))
-  .filter((group) => group.jobs.length > 0 || ["himalayas", "hiringcafe", "kenya_moja", "wellfound"].includes(group.sourceId));
+  .filter((group) => group.jobs.length > 0 || ["himalayas", "hiringcafe", "kenya_moja", "wellfound", "remowork"].includes(group.sourceId));
 const sourceColumns: (typeof sourceGroups)[] = [[], []];
 const feedGroups = [
   { sourceId: "all", jobs: allJobs },
@@ -82,8 +82,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                     {group.sourceId === "brightermonday" && <p class="source-provider"><a href="https://www.brightermonday.co.ke/jobs" rel="noreferrer" target="_blank">Source: BrighterMonday</a></p>}
                     {group.sourceId === "wellfound" && <p class="source-provider">Tech jobs in Africa · <a href="https://wellfound.com/location/africa" rel="noreferrer" target="_blank">Source: Wellfound</a></p>}
                     {group.sourceId === "hiringcafe" && <p class="source-provider">Tech jobs in Kenya · Kenya and Africa remote · <a href="https://hiringcafe.com" rel="noreferrer" target="_blank">Source: HiringCafe</a></p>}
-                    {group.sourceId === "remotejobs_org" && <p class="source-provider">Employer-verified full-time remote jobs · <a href="https://remotejobs.org/" rel="noreferrer" target="_blank">Source: RemoteJobs.org</a></p>}
-                    {group.sourceId === "we_work_remotely" && <p class="source-provider">Full-time remote tech jobs · <a href="https://weworkremotely.com/" rel="noreferrer" target="_blank">Source: We Work Remotely</a></p>}
+                    {group.sourceId === "remowork" && <p class="source-provider">Kenya engineering leads · Locations and employment types may vary · <a href="https://remowork.life/" rel="noreferrer" target="_blank">Source: RemoWork</a></p>}
                     {group.sourceId === "himalayas" && <p class="source-provider">Kenya-compatible remote jobs · <a href="https://himalayas.app" rel="noreferrer" target="_blank">Source: Himalayas</a></p>}
                     <div class="source-periods" aria-label={`${feedName(group.sourceId)} listing period`}>
                       <button aria-pressed="true" data-period="latest" type="button">Latest</button>
@@ -128,13 +127,13 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                         <p class="company">{companyLabel(job)}</p>
                         <p class="meta">{locationLabel(job)}</p>
                         {(job.employment_type || job.opportunity_type) && <p class="meta">{[job.opportunity_type, job.employment_type].filter(Boolean).join(" · ")}</p>}
-                        {job.eligibility_level === "VERIFY" && <p class="meta">Confirm eligible countries with employer</p>}
+                        {(job.eligibility_level === "VERIFY" || group.sourceId === "remowork") && <p class="meta">Confirm eligible countries with employer</p>}
                         <p class="posted">
                           {(job.published_at || job.published_date) ? <>Posted: <time datetime={job.published_at || job.published_date}>{postedLabel(job)}</time></> : job.source_updated_at ? <>Updated: <time datetime={job.source_updated_at}>{checkedDateLabel(job.source_updated_at)}</time></> : job.first_seen_at ? <>First found: <time datetime={job.first_seen_at}>{checkedDateLabel(job.first_seen_at)}</time></> : postedLabel(job)}
                         </p>
-                        {job.deadline_at && <p class="posted">{(job.job_id.startsWith("himalayas:") || job.job_id.startsWith("we_work_remotely:")) ? "Listing expires" : "Closes"}: <time datetime={job.deadline_at}>{checkedDateLabel(job.deadline_at)}</time></p>}
+                        {job.deadline_at && <p class="posted">{(job.job_id.startsWith("himalayas:")) ? "Listing expires" : "Closes"}: <time datetime={job.deadline_at}>{checkedDateLabel(job.deadline_at)}</time></p>}
                         {job.last_checked_at && <p class="posted">Last checked: <time datetime={job.last_checked_at}>{checkedDateLabel(job.last_checked_at)}</time></p>}
-                        {(["all", "himalayas", "hiringcafe", "wellfound", "we_work_remotely", "remotejobs_org", "reviewed_employer_jobs"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "himalayas", "hiringcafe", "wellfound", "we_work_remotely", "remotejobs_org", "reviewed_employer_jobs"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
+                        {(["all", "himalayas", "hiringcafe", "wellfound", "remowork", "reviewed_employer_jobs"].includes(group.sourceId) || job.sources.length > 1) && <p class="source">{(["all", "himalayas", "hiringcafe", "wellfound", "remowork", "reviewed_employer_jobs"].includes(group.sourceId)) ? "Source: " : "Also listed by: "}{sourceLabels(job)}</p>}
                       </div>
                     </li>
                   ))}
@@ -155,23 +154,6 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
     }
   </section>
   <p><a href="https://freehire.me/jobs?regions=global,africa&amp;work_mode=remote&amp;category=software_engineering,data_engineering,ai_engineering,ml_ai,backend,fullstack,devops&amp;employment_type=full_time&amp;posting_language=en" target="_blank" rel="noreferrer">Browse full-time remote tech jobs on FreeHire</a></p>
-  <section class="remowork-feed" aria-labelledby="remowork-heading">
-    <h2 id="remowork-heading">RemoWork</h2>
-    <p>Remote engineering jobs open to applicants in Kenya. Employment types vary.</p>
-    <iframe
-      src="https://remowork.life/widget/jobs?category=engineering-and-development&country=kenya&limit=10&theme=auto"
-      title="RemoWork engineering jobs open to applicants in Kenya"
-      width="100%"
-      height="520"
-      loading="lazy"
-      referrerpolicy="no-referrer"
-    ></iframe>
-    <p><a href="https://remowork.life/remote-jobs-in/kenya" target="_blank" rel="noreferrer">Browse jobs in Kenya on RemoWork</a></p>
-  </section>
-  <style>
-    .remowork-feed { margin-top: 1.5rem; }
-    .remowork-feed iframe { display: block; max-width: 100%; border: 0; }
-  </style>
   <script>
     import "../scripts/filters.js";
   </script>

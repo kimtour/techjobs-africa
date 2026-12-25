@@ -28,10 +28,10 @@ async function verify() {
       throw new Error("Live canonical or sharing address is incorrect");
     }
   }
-  for (const [source, home] of [['hiringcafe', 'https://hiringcafe.com/']]) {
+  for (const [source, home] of [['hiringcafe', 'https://hiringcafe.com/'], ['remowork', 'https://remowork.life/']]) {
     const actual = document.querySelector(`[data-source="${source}"]`);
     const expected = built.querySelector(`[data-source="${source}"]`);
-    if (source === 'hiringcafe' && !expected && !actual) continue;
+    if (!expected && !actual) continue;
     if (!actual || actual.querySelector('.source-provider a')?.href !== home) {
       throw new Error(`${source} source panel/attribution missing`);
     }

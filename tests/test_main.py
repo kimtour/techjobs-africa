@@ -40,9 +40,8 @@ def test_approved_sources_exclude_discovery_and_disabled_sources():
         "himalayas",
         "hiringcafe",
         "wellfound",
-        "we_work_remotely",
-        "remotejobs_org",
         "reviewed_employer_jobs",
+        "remowork",
     ]
 
 
@@ -61,7 +60,16 @@ def test_run_isolates_a_failed_source_and_writes_static_output(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "retired_source", ["employer_old", "ashby", "ats-direct", "jobicy", "remoteok"]
+    "retired_source",
+    [
+        "employer_old",
+        "ashby",
+        "ats-direct",
+        "jobicy",
+        "remoteok",
+        "we_work_remotely",
+        "remotejobs_org",
+    ],
 )
 def test_retired_sources_are_removed_from_saved_state_and_public_output(tmp_path, retired_source):
     from ingest.models import CanonicalJob
@@ -440,3 +448,33 @@ def test_fuzu_count_gate_compares_crawls_and_preserves_absent_jobs(tmp_path):
     assert {job["job_id"] for job in saved if job["status"] == "ACTIVE"} == {
         f"fuzu:{index}" for index in range(20)
     }
+
+
+def test_remowork_replaces_successful_window_and_retains_on_failure(tmp_path):
+    original = _SuccessfulAdapter().fetch()[0]
+
+    class Window:
+        crawl_complete = True
+
+        def __init__(self, external_id):
+            self.external_id = external_id
+
+        def fetch(self):
+            return [
+                original.model_copy(
+                    update={
+                        "source_id": "remowork",
+                        "external_id": self.external_id,
+                    }
+                )
+            ]
+
+    for external_id in ("first", "second"):
+        run_ingestion(
+            tmp_path,
+            source_ids=["remowork"],
+            adapters={"remowork": lambda: Window(external_id)},
+        )
+    run_ingestion(tmp_path, source_ids=["remowork"], adapters={"remowork": _FailingAdapter})
+    jobs = json.loads((tmp_path / "public/jobs.json").read_text())["jobs"]
+    assert [job["job_id"] for job in jobs] == ["remowork:second"]

@@ -5,7 +5,7 @@ import { uniqueVacancies } from '../src/lib/reviewed-vacancies.js';
 import { isRetiredSource as retired, listingExpiresAt } from '../src/lib/retired-sources.js';
 
 const document = new JSDOM(readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8')).window.document;
-assert.equal(document.querySelector('#hiringcafe-search, .external-search'), null);
+assert.equal(document.querySelector('#hiringcafe-search, .external-search, iframe[src*="remowork.life"]'), null);
 const resultsHeading = document.querySelector('.results-heading');
 assert.equal(resultsHeading?.nextElementSibling?.id, 'job-filters');
 const payload = JSON.parse(readFileSync(new URL('../src/data/jobs.json', import.meta.url), 'utf8'));
@@ -16,7 +16,7 @@ const expected = payload.jobs.filter(job => job.status === 'ACTIVE'
   && (!job.job_id.startsWith('hiringcafe:') || job.category)
   && job.sources.some(source => !retired(source)));
 const allCards = [...document.querySelectorAll('[data-source="all"] [data-job-id]')];
-assert.deepEqual(allCards.map(card => card.dataset.jobId).sort(), uniqueVacancies(expected).map(job => job.job_id).sort());
+assert.deepEqual(allCards.map(card => card.dataset.jobId).sort(), uniqueVacancies(expected.filter(job => !job.job_id.startsWith("remowork:"))).map(job => job.job_id).sort());
 assert.equal(document.querySelector('[data-source="company_careers"], [data-source="ashby"]'), null);
 assert.equal(document.querySelector('#direct-filter, #employer-filter, #sector-filter'), null);
 assert.equal(document.querySelector('[data-employer], [data-direct], [data-sectors]'), null);
@@ -44,7 +44,7 @@ for (const job of expectedHimalayas) {
     }
   }
 }
-for (const [source, name, home] of [['hiringcafe', 'HiringCafe', 'https://hiringcafe.com/']]) {
+for (const [source, name, home] of [['hiringcafe', 'HiringCafe', 'https://hiringcafe.com/'], ['remowork', 'RemoWork', 'https://remowork.life/']]) {
   const panel = document.querySelector(`[data-source="${source}"]`);
   assert(panel, `${name} retains its panel when empty`);
   assert.equal(panel.querySelector('.source-provider a')?.href, home);

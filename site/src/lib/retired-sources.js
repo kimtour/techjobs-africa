@@ -1,15 +1,15 @@
 /** Filter old accepted exports until ingestion migrates the private snapshot.
  * @param {string} source
  */
-export const isRetiredSource = source => ['bebee', 'ashby', 'ats-direct', 'verified_ats', 'jobicy', 'remoteok', 'linkedin', 'jsearch', 'expertini', 'careerjet', 'camunda', 'blacksmith', 'sdg'].includes(source) || source.startsWith('employer_');
+export const isRetiredSource = source => ['bebee', 'ashby', 'ats-direct', 'verified_ats', 'jobicy', 'remoteok', 'linkedin', 'jsearch', 'expertini', 'careerjet', 'camunda', 'blacksmith', 'sdg', 'we_work_remotely', 'remotejobs_org'].includes(source) || source.startsWith('employer_');
 
 /** @param {import('./jobs').Job} job */
 export function listingExpiresAt(job) {
-  if (job.job_id.startsWith('remotejobs_org:') || job.job_id.startsWith('reviewed_employer_jobs:')) {
+  if (job.job_id.startsWith('remowork:') || job.job_id.startsWith('reviewed_employer_jobs:')) {
     const lastChecked = Date.parse(job.last_checked_at ?? '');
     return new Date(Number.isFinite(lastChecked) ? lastChecked + 24 * 60 * 60 * 1000 : 0).toISOString();
   }
-  if (job.job_id.startsWith('himalayas:') || job.job_id.startsWith('kenya_moja:') || job.job_id.startsWith('we_work_remotely:')) return job.deadline_at;
+  if (job.job_id.startsWith('himalayas:') || job.job_id.startsWith('kenya_moja:')) return job.deadline_at;
 }
 
 /** @param {import('./jobs').Job} job */
