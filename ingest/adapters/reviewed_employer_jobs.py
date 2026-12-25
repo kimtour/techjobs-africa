@@ -27,6 +27,24 @@ ASHBY_ROLES = (
         "Anywhere",
         "Worldwide",
     ),
+    (
+        "trust-wallet",
+        "87c32867-4e32-473c-b818-8eae0306f46a",
+        "Senior AI Engineer",
+        "Remote - Global",
+        "Worldwide",
+    ),
+    (
+        "trust-wallet",
+        "aec7dcb2-241d-4e76-a876-a45db14a1851",
+        "Senior Data Engineer",
+        "Remote - Global",
+        "Worldwide",
+    ),
+)
+WORKABLE_ROLES = (
+    ("huzzle", "Huzzle", "0ABB1F6E9B", "Web Developer"),
+    ("arvo", "ARVO", "DADC9082DD", "Software Engineer - Python and Django"),
 )
 BEEHIIV = "https://beehiiv.bamboohr.com/careers/85"
 RAVEN_BOARD = "https://apply.workable.com/api/v1/widget/accounts/remote-raven"
@@ -72,7 +90,7 @@ class ReviewedEmployerJobsAdapter:
             or original.get("workplaceType") != "Remote"
         ):
             return None
-        company = "Circle" if board == "circle" else board
+        company = {"circle": "Circle", "trust-wallet": "Trust Wallet"}.get(board, board)
         jobs = parse_ashby_jobs({"jobs": [original]}, SOURCE)
         if jobs:
             return jobs[0].model_copy(
@@ -162,9 +180,46 @@ class ReviewedEmployerJobsAdapter:
             )
         return None
 
+    def _workable(self, board: str, company: str, shortcode: str, title: str) -> RawJob | None:
+        response = self._get(f"https://apply.workable.com/api/v1/widget/accounts/{board}")
+        if not response.is_success:
+            return None
+        records = response.json()["jobs"]
+        if not isinstance(records, list):
+            raise ValueError("Invalid reviewed Workable board")
+        link = f"https://apply.workable.com/j/{shortcode}"
+        original = next(
+            (
+                job
+                for job in records
+                if job.get("shortcode") == shortcode
+                and job.get("title") == title
+                and job.get("country") == "South Africa"
+                and job.get("employment_type") == "Full-time"
+                and job.get("telecommuting") is True
+                and job.get("url") == link
+            ),
+            None,
+        )
+        if not original:
+            return None
+        return RawJob(
+            source_id=SOURCE,
+            external_id=f"{board}-{shortcode}",
+            source_publisher=f"{company} careers",
+            title=original["title"],
+            company=company,
+            location="Remote · South Africa",
+            employment_type="Full-time",
+            published_date=datetime.fromisoformat(original["published_on"]).date(),
+            source_url=link,
+            apply_url=link,
+        )
+
     def fetch(self) -> list[RawJob]:
         self.crawl_complete = False
         jobs = [self._ashby(*role) for role in ASHBY_ROLES]
         jobs.extend((self._beehiiv(), self._remote_raven()))
+        jobs.extend(self._workable(*role) for role in WORKABLE_ROLES)
         self.crawl_complete = True
         return [job for job in jobs if job is not None]
