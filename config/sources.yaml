@@ -469,8 +469,8 @@ sources:
     production_method: reviewed_original_employer_postings
     interval_hours: 5
     crawl:
-      max_pages: 9
-      max_requests_per_run: 9
+      max_pages: 17
+      max_requests_per_run: 17
       request_delay_ms: 500
       timeout_seconds: 25
       retry_delays_seconds: []
@@ -479,4 +479,4 @@ sources:
       robots_checked: true
       tos_checked: true
       permission: official_public_career_metadata
-      notes: "RemoWork and FreeHire provided discovery only. Recheck reviewed job identities, remote status, location and full-time evidence on the original Ashby, BambooHR and Workable records. Keep minimal metadata and original employer links. Do not redistribute aggregator feed data. Hide records after 24 hours without employer verification."
+      notes: "RemoWork and FreeHire provided discovery only. Recheck reviewed job identities, remote status, location and full-time evidence on the original Ashby, BambooHR, Workable, Lever and Recruitee records. Keep minimal metadata and original employer links. Do not redistribute aggregator feed data. Hide records after 24 hours without employer verification."

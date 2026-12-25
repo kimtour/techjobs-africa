@@ -57,6 +57,8 @@ categories:
   - .net engineer
   - springboot engineer
   title_patterns:
+  - '\b(?:fullstack|Node\.js)\s+engineers?\b'
+  - '^bare developer\b.*\bC\s*/\s*JavaScript\b'
   - '^(?:(?:senior|junior|lead|principal|staff|mid[- ]level|mid)\s+)?(?:developer|programmer)(?:\s|$)'
   - '\b(?:fullstack|application|integrations?|python|java|javascript|typescript|PHP|React|Angular|Vue|Django|Flutter|Ruby|Rails|Golang|Rust|blockchain|Unity|Fineract|Base24|ServiceNow|CRM)\b.{0,35}\bdevelopers?\b'
   - '\bsotware developer\b'
@@ -92,6 +94,7 @@ categories:
   - ai & data transformations
   - data annotation
   title_patterns:
+  - '\bML Infrastructure\b'
   - '\b(?:AI|ML|machine learning)\b.{0,60}\b(?:engineer(?:ing)?|developer|specialist|consultant|lead|manager|director|trainer|lecturer|coach|guide|mentor|architect|operations|orchestration|evaluation|strategist|transformation)\b'
   - '\b(?:head|director|lead|manager|engineer|trainer|consultant|intern(?:ship)?)\b.{0,35}\b(?:AI|ML|machine learning)\b'
   - '\b(?:research staff|research scientist|research engineer)\b.{0,24}\bLLMs?\b'
@@ -172,6 +175,7 @@ categories:
   - cloud support
   - cloud finops
   title_patterns:
+  - '^(?:senior\s+)?CI engineer$'
   - '\bcloud\b.{0,45}\b(?:developers?|engineers?|architects?|administrators?)\b'
   - '\b(?:manager|head|lead)\b.{0,30}\bcloud infrastructure\b'
 - key: cybersecurity

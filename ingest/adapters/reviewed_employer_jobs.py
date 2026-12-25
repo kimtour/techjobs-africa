@@ -2,7 +2,7 @@
 
 import json
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 
 import httpx
 from lxml import html
@@ -41,11 +41,98 @@ ASHBY_ROLES = (
         "Remote - Global",
         "Worldwide",
     ),
+    (
+        "supabase",
+        "7c5eb3fc-1087-4c1c-b3a2-a19fe01dd259",
+        "Software Engineer - Turso",
+        "Remote, Global",
+        "Worldwide",
+    ),
+    (
+        "nsc-global",
+        "97361907-5090-4c16-b856-03b506b0092a",
+        "ServiceNow Admin and Integration Developer",
+        "ZA-Remote",
+        "South Africa",
+    ),
+    (
+        "rime",
+        "5f4fbb85-0a57-4620-9643-938a3432aa5c",
+        "Member of Technical Staff, ML Infrastructure",
+        "Global",
+        "Worldwide",
+    ),
+    (
+        "supabase",
+        "3ab0b926-c9b5-4197-aff2-88d5bf009e13",
+        "Software Engineer - Functions (Compute)",
+        "Remote, Global",
+        "Worldwide",
+    ),
+    (
+        "supabase",
+        "e569b7f7-fa8f-4139-86f6-4f52b456882d",
+        "Software Engineer - Auth",
+        "Remote, Global",
+        "Worldwide",
+    ),
+    (
+        "whetstoneresearch",
+        "56521f37-6217-4711-b0d0-ce18a2511aa5",
+        "Backend Engineer",
+        "Global",
+        "Worldwide",
+    ),
+    (
+        "moxie",
+        "6cbe045b-a4be-45d8-9293-8ad31ec37352",
+        "Staff AI Engineer",
+        "Remote - Global",
+        "Worldwide",
+    ),
+    (
+        "firstprinciples",
+        "f4e43139-1340-4850-9837-2d3210d77444",
+        "Senior Engineering Manager",
+        "Anywhere",
+        "Worldwide",
+    ),
+    (
+        "rwazi",
+        "21ca2582-5797-4488-b46f-5103f9d77226",
+        "AI Engineer – Marketing & GTM Systems",
+        "Global (Remote)",
+        "Worldwide",
+    ),
+    (
+        "supabase",
+        "33caf92a-986f-4695-a84c-792720ff832d",
+        "Engineering Manager - Realtime",
+        "Remote, Global",
+        "Worldwide",
+    ),
+    (
+        "supabase",
+        "5d09daeb-2d7e-42de-9151-81a1341195c4",
+        "Cloud Platform Engineer",
+        "Remote, Global",
+        "Worldwide",
+    ),
 )
 WORKABLE_ROLES = (
     ("huzzle", "Huzzle", "0ABB1F6E9B", "Web Developer"),
     ("arvo", "ARVO", "DADC9082DD", "Software Engineer - Python and Django"),
+    ("huzzle", "Huzzle", "D8285550E0", "Senior DevOps Engineer"),
+    ("huzzle", "Huzzle", "C8C9CAB949", "Data Engineer"),
+    ("huzzle", "Huzzle", "F28355FB21", "Fullstack Engineer"),
 )
+METABASE_IDS = {
+    "ee8203b5-2cf7-4eae-afd6-3f9724761ad9",
+    "5bf3233d-a162-47b2-8d85-d3650b176c6e",
+    "85f454d8-e795-4978-8a2b-4b8bfa7d7c37",
+    "1b702919-4d0b-4085-baec-8947f9b7e4ee",
+}
+TETHER_IDS = {2831267, 2797907, 2762204, 2635563, 2609046, 2608460, 2608385, 2608300}
 BEEHIIV = "https://beehiiv.bamboohr.com/careers/85"
 RAVEN_BOARD = "https://apply.workable.com/api/v1/widget/accounts/remote-raven"
 RAVEN_APPLY = "https://apply.workable.com/j/9A33E6B941"
@@ -71,13 +158,17 @@ class ReviewedEmployerJobsAdapter:
             return error.response
         return response
 
+    def _board_jobs(self, url: str) -> list[dict]:
+        if url not in self.board_jobs:
+            response = self._get(url)
+            jobs = response.json()["jobs"] if response.is_success else []
+            if not isinstance(jobs, list):
+                raise ValueError("Invalid employer board")
+            self.board_jobs[url] = jobs
+        return self.board_jobs[url]
+
     def _ashby(self, board: str, job_id: str, title: str, city: str, location: str):
-        response = self._get(f"{ASHBY}/{board}")
-        if not response.is_success:
-            return None
-        records = response.json()["jobs"]
-        if not isinstance(records, list):
-            raise ValueError("Invalid reviewed Ashby board")
+        records = self._board_jobs(f"{ASHBY}/{board}")
         original = next((item for item in records if item.get("id") == job_id), None)
         url = f"https://jobs.ashbyhq.com/{board}/{job_id}"
         if (
@@ -90,7 +181,17 @@ class ReviewedEmployerJobsAdapter:
             or original.get("workplaceType") != "Remote"
         ):
             return None
-        company = {"circle": "Circle", "trust-wallet": "Trust Wallet"}.get(board, board)
+        company = {
+            "supabase": "Supabase",
+            "nsc-global": "NSC Global",
+            "rime": "Rime Labs",
+            "whetstoneresearch": "Whetstone Research",
+            "moxie": "Moxie",
+            "firstprinciples": "FirstPrinciples",
+            "rwazi": "Rwazi, Inc.",
+            "circle": "Circle",
+            "trust-wallet": "Trust Wallet",
+        }.get(board, board)
         jobs = parse_ashby_jobs({"jobs": [original]}, SOURCE)
         if jobs:
             return jobs[0].model_copy(
@@ -181,12 +282,7 @@ class ReviewedEmployerJobsAdapter:
         return None
 
     def _workable(self, board: str, company: str, shortcode: str, title: str) -> RawJob | None:
-        response = self._get(f"https://apply.workable.com/api/v1/widget/accounts/{board}")
-        if not response.is_success:
-            return None
-        records = response.json()["jobs"]
-        if not isinstance(records, list):
-            raise ValueError("Invalid reviewed Workable board")
+        records = self._board_jobs(f"https://apply.workable.com/api/v1/widget/accounts/{board}")
         link = f"https://apply.workable.com/j/{shortcode}"
         original = next(
             (
@@ -216,10 +312,75 @@ class ReviewedEmployerJobsAdapter:
             apply_url=link,
         )
 
+    def _metabase(self) -> list[RawJob]:
+        response = self._get("https://api.lever.co/v0/postings/metabase?mode=json")
+        if not response.is_success:
+            return []
+        jobs = []
+        for record in response.json():
+            job_id = record["id"]
+            link = f"https://jobs.lever.co/metabase/{job_id}"
+            if (
+                job_id in METABASE_IDS
+                and record.get("hostedUrl") == link
+                and record.get("workplaceType") == "remote"
+                and record["categories"].get("location") == "Global Remote"
+                and record["categories"].get("commitment") == "Full-time (remote)"
+            ):
+                jobs.append(
+                    RawJob(
+                        source_id=SOURCE,
+                        external_id=job_id,
+                        source_publisher="Metabase careers",
+                        title=record["text"],
+                        company="Metabase",
+                        location="Remote · Worldwide",
+                        employment_type="Full-time",
+                        source_url=link,
+                        apply_url=link,
+                    )
+                )
+        return jobs
+
+    def _tether(self) -> list[RawJob]:
+        response = self._get("https://tether.recruitee.com/api/offers")
+        if not response.is_success:
+            return []
+        jobs = []
+        for record in response.json()["offers"]:
+            link = record.get("careers_url") or ""
+            if (
+                record.get("id") in TETHER_IDS
+                and record.get("remote") is True
+                and record.get("employment_type_code") == "fulltime_permanent"
+                and "worldwide" in record["title"].casefold()
+                and link.startswith("https://tether.recruitee.com/o/")
+            ):
+                jobs.append(
+                    RawJob(
+                        source_id=SOURCE,
+                        external_id=f"tether-{record['id']}",
+                        source_publisher="Tether careers",
+                        title=record["title"],
+                        company="Tether",
+                        location="Remote · Worldwide",
+                        employment_type="Full-time",
+                        published_at=datetime.strptime(
+                            record["published_at"], "%Y-%m-%d %H:%M:%S UTC"
+                        ).replace(tzinfo=UTC),
+                        source_url=link,
+                        apply_url=link,
+                    )
+                )
+        return jobs
+
     def fetch(self) -> list[RawJob]:
         self.crawl_complete = False
+        self.board_jobs: dict[str, list[dict]] = {}
         jobs = [self._ashby(*role) for role in ASHBY_ROLES]
         jobs.extend((self._beehiiv(), self._remote_raven()))
         jobs.extend(self._workable(*role) for role in WORKABLE_ROLES)
+        jobs.extend(self._metabase())
+        jobs.extend(self._tether())
         self.crawl_complete = True
         return [job for job in jobs if job is not None]
