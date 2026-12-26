@@ -99,12 +99,22 @@ def test_reads_locations_deep_in_content_and_defaults_kenyan_listings() -> None:
 def test_fetch_follows_wordpress_page_count() -> None:
     first = [{"id": 1, "link": "https://example.com/1", "title": {"rendered": "First"}}]
     second = [{"id": 2, "link": "https://example.com/2", "title": {"rendered": "Second"}}]
-    client = _PaginatedClient([_Response(first, "2"), _Response(second, "2")])
+    outside_it = [
+        {
+            "id": 3,
+            "link": "https://example.com/3",
+            "title": {"rendered": "Information Systems Auditor"},
+        }
+    ]
+    client = _PaginatedClient(
+        [_Response(first, "2"), _Response(second, "2"), _Response(first + outside_it, "10")]
+    )
 
     jobs = CorporateStaffingAdapter(client=client, request_delay_seconds=0).fetch()
 
-    assert [job.external_id for job in jobs] == ["1", "2"]
-    assert [call[1]["page"] for call in client.calls] == [1, 2]
+    assert [job.external_id for job in jobs] == ["1", "2", "3"]
+    assert [call[1]["page"] for call in client.calls] == [1, 2, 1]
+    assert "categories" not in client.calls[-1][1]
 
 
 def test_igad_and_meds_technical_roles_and_in_memory_evidence():

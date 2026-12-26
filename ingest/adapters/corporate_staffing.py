@@ -176,6 +176,22 @@ class CorporateStaffingAdapter:
             except ValueError:
                 has_next_page = len(payload) == 100
             if not has_next_page:
+                # The publisher sometimes files technical vacancies under non-IT categories.
+                recent = self._client.get(
+                    API_URL,
+                    params={"per_page": 100, "page": 1, "orderby": "date", "order": "desc"},
+                    timeout=15.0,
+                )
+                recent.raise_for_status()
+                recent_records = recent.json()
+                if not isinstance(recent_records, list):
+                    raise ValueError("Corporate Staffing recent jobs must be a JSON list.")
+                seen = {job.external_id for job in jobs}
+                jobs.extend(
+                    job
+                    for job in parse_corporate_staffing_jobs(recent_records)
+                    if job.external_id not in seen
+                )
                 self.crawl_complete = True
                 break
             page += 1
