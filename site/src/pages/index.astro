@@ -29,7 +29,7 @@ const sourceGroups = orderedSources
     sourceId,
     jobs: visibleJobs.filter((job) => job.sources.includes(sourceId)).sort(newestFirst),
   }))
-  .filter((group) => group.jobs.length > 0 || ["himalayas", "hiringcafe", "kenya_moja", "wellfound", "remowork"].includes(group.sourceId));
+  .filter((group) => group.jobs.length > 0 || ["himalayas", "hiringcafe", "kenya_moja", "wellfound", "remowork", "openedcareer"].includes(group.sourceId));
 const sourceColumns: (typeof sourceGroups)[] = [[], []];
 const feedGroups = [
   { sourceId: "all", jobs: allJobs },
@@ -78,7 +78,7 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
                     {group.sourceId === "kenya_moja" && <p class="source-provider"><a href="https://www.kenyamoja.com/jobs" rel="noreferrer" target="_blank">Source: Kenya Moja</a></p>}
                     {group.sourceId === "myjobmag" && <p class="source-provider"><a href="https://www.myjobmag.co.ke/" rel="noreferrer" target="_blank">Source: MyJobMag</a></p>}
                     {group.sourceId === "elevolt" && <p class="source-provider"><a href="https://jobs.elevolt.co.ke/jobs" rel="noreferrer" target="_blank">Source: Elevolt</a></p>}
-                    {group.sourceId === "openedcareer" && <p class="source-provider"><a href="https://openedcareer.com/jobs" rel="noreferrer" target="_blank">Source: OpenedCareer</a></p>}
+                    {group.sourceId === "openedcareer" && <p class="source-provider"><a href="https://openedcareer.com/jobs" rel="noreferrer" target="_blank">Source: OpenedCareer</a>{group.jobs.length === 0 && <> · No listings verified in the past 7 days</>}</p>}
                     {group.sourceId === "brightermonday" && <p class="source-provider"><a href="https://www.brightermonday.co.ke/jobs" rel="noreferrer" target="_blank">Source: BrighterMonday</a></p>}
                     {group.sourceId === "wellfound" && <p class="source-provider">Tech jobs in Africa · <a href="https://wellfound.com/location/africa" rel="noreferrer" target="_blank">Source: Wellfound</a></p>}
                     {group.sourceId === "hiringcafe" && <p class="source-provider">Tech jobs in Kenya · Kenya and Africa remote · <a href="https://hiringcafe.com" rel="noreferrer" target="_blank">Source: HiringCafe</a></p>}
@@ -153,7 +153,6 @@ feedGroups.forEach((group, index) => sourceColumns[index % sourceColumns.length]
       )
     }
   </section>
-  <p><a href="https://freehire.me/jobs?regions=global,africa&amp;work_mode=remote&amp;category=software_engineering,data_engineering,ai_engineering,ml_ai,backend,fullstack,devops&amp;employment_type=full_time&amp;posting_language=en" target="_blank" rel="noreferrer">Browse full-time remote tech jobs on FreeHire</a></p>
   <script>
     import "../scripts/filters.js";
   </script>

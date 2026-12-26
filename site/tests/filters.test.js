@@ -17,6 +17,14 @@ for (const retired of ['employer_old', 'ashby', 'ats-direct']) {
 }
 
 const script = readFileSync(new URL('../src/scripts/filters.js', import.meta.url), 'utf8');
+test('OpenedCareer listings require verification within seven days', () => {
+  const job = { job_id: 'openedcareer:example', sources: ['openedcareer'] };
+  const date = daysAgo => new Date(Date.now() - daysAgo * 86400000).toISOString();
+  assert.equal(retainedJob(job), null);
+  assert.equal(retainedJob({...job, last_checked_at: date(8)}), null);
+  assert(retainedJob({...job, last_checked_at: date(6)}));
+});
+
 test('expired Himalayas snapshots are excluded before rendering', () => {
   const job = {job_id:'himalayas:example',sources:['himalayas'],deadline_at:'2020-01-01T00:00:00Z'};
   assert.equal(retainedJob(job), null);

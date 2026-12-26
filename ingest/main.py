@@ -295,7 +295,7 @@ def run_ingestion(
                 if any(raw.source_id != source_id for raw in fetched):
                     raise ValueError("adapter returned a foreign source")
                 source_jobs = build_jobs(fetched, rejections=rejected_jobs)
-                if source_id in {"himalayas", "remowork", "reviewed_employer_jobs"}:
+                if source_id in {"himalayas", "openedcareer", "remowork", "reviewed_employer_jobs"}:
                     source_jobs = [
                         job.model_copy(
                             update={
